@@ -33,24 +33,26 @@
                     <tbody>
                         @forelse ($Dvs as $data)
                             <tr>
-                            <td>{{$data->Menus->Pokmas->nama.' RT '.$data->Menus->Pokmas->Rts->nama_rt.' '.$data->Menus->Pokmas->Rts->Kelurahan->nama_kel}}</td>
-                            <td>{{$data->Penerima->nama}} Tahun</td>
-                            <td>{{$data->Pengantar->name}}</td>
-                            <td>{{$data->status}}</td>
-                            <td>
-                                <div class="dropdown">
-                                    <a class="btn btn-link font-24 p-0 line-height-1 no-arrow dropdown-toggle"
-                                        href="#" role="button" data-toggle="dropdown">
-                                        <i class="dw dw-more"></i>
-                                    </a>
-                                    <div class="dropdown-menu dropdown-menu-right dropdown-menu-icon-list">
-                                        <a class="dropdown-item view-data" id="{{$data->id}}" url="{{ url('deliveries', $data->id) }}" href="#"  data-toggle="modal" data-target="#view-Pengantaran"><i class="dw dw-eye"></i> View</a>
-                                        <a class="dropdown-item edit-data" id="edit-{{$data->id}}" url="{{ route('deliveries.edit', $data->id) }}" aksi="{{ route('deliveries.update', $data->id) }}" href="#"><i class="dw dw-edit2"></i> Edit</a>
-                                        <a class="dropdown-item delete-data" href="#" data-toggle="modal" url="{{ route('deliveries.destroy', $data->id) }}" idx="{{$data->id}}" data-target="#confirm-hapus"><i class="dw dw-delete-3"></i>
-                                            Delete</a>
+                                <td>{{$data->Menus->Pokmas->nama.' RT '.$data->Menus->Pokmas->Rts->nama_rt.' '.$data->Menus->Pokmas->Rts->Kelurahan->nama_kel}}</td>
+                                <td>{{$data->Penerima->nama}}</td>
+                                <td>{{$data->Pengantar->name}}</td>
+                                <td>{{$data->status}}</td>
+                                <td>
+                                    <div class="dropdown">
+                                        <a class="btn btn-link font-24 p-0 line-height-1 no-arrow dropdown-toggle"
+                                            href="#" role="button" data-toggle="dropdown">
+                                            <i class="dw dw-more"></i>
+                                        </a>
+                                        <div class="dropdown-menu dropdown-menu-right dropdown-menu-icon-list">
+                                            <a class="dropdown-item view-data" id="{{$data->id}}" url="{{ url('deliveries', $data->id) }}" href="#"  data-toggle="modal" data-target="#view-Pengantaran"><i class="dw dw-eye"></i>View</a>
+                                            <a class="dropdown-item edit-data" id="edit-{{$data->id}}" url="{{ route('deliveries.edit', $data->id) }}" aksi="{{ route('deliveries.update', $data->id) }}" href="#"><i class="dw dw-edit2"></i> Edit</a>
+                                            @if (\Auth::user()->role_id != 8)
+                                                <a class="dropdown-item delete-data" href="#" data-toggle="modal" url="{{ route('deliveries.destroy', $data->id) }}" idx="{{$data->id}}" data-target="#confirm-hapus"><i class="dw dw-delete-3"></i>
+                                                    Delete</a>
+                                            @endif
+                                        </div>
                                     </div>
-                                </div>
-                            </td>
+                                </td>
                         </tr>
                         @empty
                             <tr>
@@ -93,8 +95,21 @@
                         </select>
                     </div>
                 </div>
-                <input class="form-control" type="hidden" id="menu" name="menu" value="10"/>
-                <input class="form-control" type="hidden" id="pengantar" name="pengantar" value="4"/>
+                <div class="form-group row">
+                    <label class="col-sm-12 col-md-2 col-form-label">Menu</label>
+                    <div class="col-sm-12 col-md-10">
+                        <select class="custom-select" name="menu" id="menu">
+                            <option selected="0">Pilih menu...</option>
+                            {{-- @forelse ($kecs as $dc) --}}
+                            {{-- <option value="{{$dc->id}}">Kecamatan {{$dc->nama_kec}}</option> --}}
+                            {{-- @empty --}}
+                            <option value="">Data menu tidak ditemukan</option>
+                            {{-- @endforelse --}}
+                        </select>
+                    </div>
+                </div>
+                {{-- <input class="form-control" type="hidden" id="menu" name="menu" value="10"/> --}}
+                <input class="form-control" type="hidden" id="pengantar" name="pengantar" value="{{\Auth::id()}}"/>
 
                 <div class="form-group row">
                     <label class="col-sm-12 col-md-2 col-form-label">Status Pengantaran</label>
@@ -191,32 +206,11 @@
                                     </ol>
                                     <div class="carousel-inner">
                                         <div class="carousel-item active">
-                                            <img class="d-block w-50 h-50 ft-Pengantaran" id="ft-Pengantaran" src="" alt="Foto Pengantaran" >
-                                            {{-- <img class="d-block w-50 h-50 gambar-Pengantaran" src="" alt="Foto Pengantaran" onerror="this.onerror=null;this.src='{{asset('admin/vendors/images/img404.gif')}}';"> --}}
+                                            {{-- <img class="d-block w-50 h-50 ft-Pengantaran" id="ft-Pengantaran" src="" alt="Foto Pengantaran" > --}}
+                                            <img class="d-block w-50 h-50 ft-Pengantaran" src="" alt="Foto Pengantaran" onerror="this.onerror=null;this.src='{{asset('admin/vendors/images/img404.gif')}}';">
                                             <div class="carousel-caption d-none d-md-block">
                                                 <h5 class="">Foto Pengantaran</h5>
                                                 {{-- <p>Nulla vitae elit libero, a pharetra augue mollis interdum.</p> --}}
-                                            </div>
-                                        </div>
-                                        <div class="carousel-item">
-                                            <img class="d-block w-50 h-50 gambar-ktp" src="" alt="Foto KTP">
-                                            <div class="carousel-caption d-none d-md-block">
-                                                <h5 class="">Foto KTP</h5>
-                                                {{-- <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p> --}}
-                                            </div>
-                                        </div>
-                                        <div class="carousel-item">
-                                            <img class="d-block w-50 h-50 gambar-kk" src="" alt="Foto KK">
-                                            <div class="carousel-caption d-none d-md-block">
-                                                <h5 class="">Foto Kartu Keluarga</h5>
-                                                {{-- <p>Praesent commodo cursus magna, vel scelerisque nisl consectetur.</p> --}}
-                                            </div>
-                                        </div>
-                                        <div class="carousel-item">
-                                            <img class="d-block w-50 h-50 gambar-rumah" src="" alt="Foto Rumah">
-                                            <div class="carousel-caption d-none d-md-block">
-                                                <h5 class="">Foto Rumah</h5>
-                                                {{-- <p>Praesent commodo cursus magna, vel scelerisque nisl consectetur.</p> --}}
                                             </div>
                                         </div>
                                     </div>
@@ -240,32 +234,30 @@
                                     <tr>
                                         <td><strong>Nama</strong></td>
                                         <td style="text-align: center;" valign="middle" id="nama"></td>
-                                        <td><strong>Penyakit</strong></td>
-                                        <td style="text-align: center;" valign="middle" id="penyakit"></td>
+                                        <td><strong>Pokmas</strong></td>
+                                        <td style="text-align: center;" valign="middle" id="pokmas"></td>
                                     </tr>
                                     <tr>
-                                        <td><strong>Nomor Induk Kependudukan</strong></td>
-                                        <td style="text-align: center;" valign="middle" id="nik"></td>
-                                        <td><strong>Status Kepemilikan Rumah</strong></td>
-                                        <td style="text-align: center;" valign="middle" id="status"></td>
+                                        <td><strong>Komponen Karbohidrat</strong></td>
+                                        <td style="text-align: center;" valign="middle" id="karbo"></td>
+                                        <td><strong>Komponen Sayur</strong></td>
+                                        <td style="text-align: center;" valign="middle" id="sayur"></td>
                                     </tr>
                                     <tr>
-                                        <td><strong>Tangal Lahir (Umur</strong>)</td>
-                                        <td style="text-align: center;" valign="middle" id="tgl"></td>
-                                        <td><strong>Pekerjaan</strong></td>
-                                        <td style="text-align: center;" valign="middle" id="pekerjaan"></td>
+                                        <td><strong>Komponen Protein Hewani</strong></td>
+                                        <td style="text-align: center;" valign="middle" id="l_hewani"></td>
+                                        <td><strong>Komponen Protein Nabati</strong></td>
+                                        <td style="text-align: center;" valign="middle" id="l_nabati"></td>
                                     </tr>
                                     <tr>
-                                        <td><strong>Jenis Kelamin</strong></td>
-                                        <td style="text-align: center;" valign="middle" id="jk"></td>
-                                        <td><strong>Alamat</strong></td>
-                                        <td style="text-align: center;" valign="middle" id="alamat"></td>
+                                        <td><strong>Komponen Buah</strong></td>
+                                        <td style="text-align: center;" valign="middle" id="buah"></td>
+                                        <td><strong>Pengaduan</strong></td>
+                                        <td style="text-align: center;" valign="middle" id="adu"></td>
                                     </tr>
                                     <tr>
-                                        <td><strong>Lokasi</strong></td>
-                                        <td style="text-align: center;" valign="middle"><a target="_blank" id="lokasi" href=""><u></u></a> </td>
-                                        <td><strong>Nomor HP</strong></td>
-                                        <td style="text-align: center;" valign="middle" id="hp"></td>
+                                        <td colspan="2"><strong>Status Pengantaran</strong></td>
+                                        <td colspan="2" style="text-align: center;" valign="middle" id="stat"> </td>
                                     </tr>
                                     </tbody>
                                 </table>
@@ -381,13 +373,37 @@
             });
 
             $(".view-data").click(function(){
+                var url = $(this).attr('url');
+                var linkAsset = "{{asset('storage')}}";
+                // console.log(url);
+                $.ajax({
+                    url: url,
+                    type: "GET",
+                    dataType: 'json',
+                    success: function (result) {
+                        console.log(result[0]);
+                        $('.tableView #nama').text(result[0].penerima.nama);
+                        $('.tableView #pokmas').text(result[0].menus.pokmas.nama);
+                        $('.tableView #karbo').text(result[0].menus.karbo+" "+result[0].karbo_consmd*100+"% Habis");
+                        $('.tableView #sayur').text(result[0].menus.sayur+" "+result[0].sayur_consmd*100+"% Habis");
+                        $('.tableView #buah').text(result[0].menus.buah+" "+result[0].buah_consmd*100+"% Habis");
+                        $('.tableView #adu').text(result[0].pengaduan);
+                        $('.tableView #stat').text(result[0].status);
+                        $('.tableView #l_hewani').text(result[0].menus.l_hewani+" "+result[0].l_hwn_consmd*100+"% Habis");
+                        $('.tableView #l_nabati').text(result[0].menus.l_nabati+" "+result[0].l_nbt_consmd*100+"% Habis");
+                        $('#carouselPengantaran .ft-Pengantaran').attr("src",  linkAsset+"/dok_deliv/"+ result[0].dok);
+                    },
+                    error: function (jqXHR, textStatus, errorThrown) {
+                    console.log('Error:', errorThrown);
+                    }
+                });
+                // $(".gambar-Pengantaran").attr('')
                     // $('body').on('click', '#view-data', function (){
                     var userURL = $(this).attr('url');
-                    $.get(userURL, function (data) {
-                        data = data.Pengantaran
+                    $.get(userURL, function (result) {
                         // console.log(data);
                             // $('#userShowModal').modal('show');
-                            $('.tableView #nama').text(data.nama);
+                            // $('.tableView #nama').text(data.nama);
                             $('.tableView #penyakit').text(data.penyakit);
                             $('.tableView #nik').text(data.nik);
                             $('.tableView #status').text(data.status_rumah);
@@ -418,16 +434,39 @@
                             // $('.tableView #lokasi').attr("href", 'https://www.google.com/maps/search/?api=1&query='+data.lat+','+data.long );
                             $('.tableView #lokasi').children('u').text('Tautan Lokasi Google Map' );
                             var linkAsset = "{{asset('storage')}}";
-                            $('#carouselPengantaran #ft-Pengantaran').attr("src",  '');
-                            $('#carouselPengantaran #ft-Pengantaran').attr("src", data.foto_Pengantaran != null ? linkAsset+"/foto_Pengantaran/"+ data.foto_Pengantaran : "{{asset('admin/vendors/images/img404.gif')}}");
-                            $('#carouselPengantaran .gambar-ktp').attr("src",  '');
-                            $('#carouselPengantaran .gambar-ktp').attr("src", data.foto_ktp != null ? linkAsset+"/foto_ktp/"+ data.foto_ktp : "{{asset('admin/vendors/images/img404.gif')}}");
-                            $('#carouselPengantaran .gambar-kk').attr("src",  '');
-                            $('#carouselPengantaran .gambar-kk').attr("src", data.foto_kk != null ? linkAsset+"/foto_kk/"+ data.foto_kk : "{{asset('admin/vendors/images/img404.gif')}}");
-                            $('#carouselPengantaran .gambar-rumah').attr("src",  '');
-                            $('#carouselPengantaran .gambar-rumah').attr("src", data.foto_rumah != null ? linkAsset+"/foto_rumah/"+ data.foto_rumah : "{{asset('admin/vendors/images/img404.gif')}}");
                     })
             });
+            function listmenu(selectedValue) {
+                $.ajax({
+                    url: "{{url('fetch-menu')}}",
+                    type: "GET",
+                    dataType: 'json',
+                    success: function (result) {
+                    if (result.includes("error")) {
+                        alert("Data menu tidak ditemukan");
+                    } else {
+                        console.log(result);
+                        // $('#menu').html('<option value="">-- Pilih Menu --</option>');
+                        // $.each(result, function (key, value) {
+                        // const selected = value.id === selectedValue ? 'selected' : '';
+                        // const menuOption = '<option value="' + value.id + '" ' + selected + '>'  + value.nama + '</option>';
+                        // $("#menu").append(menuOption);
+                        // });
+                        $('#menu').html('<option value="">-- Pilih Menu --</option>');
+                        $.each(result, function (key, value) {
+                            const selected = value.id === selectedValue ? 'selected' : '';
+                            const waktu = value.waktu === 'Siang' ? 'Makan Siang' : 'Makan Malam';
+                            const menuOption = '<option value="' + value.id + '" ' + selected + '>' + waktu + ' Pokmas ' + value.pokmas.nama + '</option>';
+                            $("#menu").append(menuOption);
+                        });
+
+                    }
+                    },
+                    error: function (jqXHR, textStatus, errorThrown) {
+                    console.log('Error:', errorThrown);
+                    }
+                });
+            }
             function listpenerima(selectedValue) {
                 $.ajax({
                     url: "{{url('fetch-penerima')}}",
@@ -461,6 +500,7 @@
                     patcher.remove();
                 }
                 listpenerima();
+                listmenu();
                 $("#form-box").show();
                 $("#data-box").hide();
                 $("#tambah-button").hide();
@@ -511,6 +551,7 @@
                 //     });
                 // }
                         listpenerima(idp);
+                        listmenu(idp);
                 })
                 // $("#penerima option[ value]").val(data.penerima.id).change();
                 // EO populating fields

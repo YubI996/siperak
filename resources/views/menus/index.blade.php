@@ -36,6 +36,7 @@
                             <th>Pokmas</th>
                             <th>Waktu</th>
                             <th>Tanggal</th>
+                            <th>Status Verifikasi</th>
                             <th class="datatable-nosort">Action</th>
                         </tr>
                     </thead>
@@ -45,6 +46,7 @@
                             <td>{{$data->Pokmas->nama}}</td>
                             <td>{{"Makan ".$data->waktu}}</td>
                             <td>{{__(date_format($data->created_at,"l, d F Y H:i:s"))}}</td>
+                            {{-- <td>{{$data->verif_stat == 0 ? 'Belum/Tidak Diverifikasi' : 'Diverifikasi'}}</td> --}}
                             {{-- <td>{{$data->Histories[0]->status_trima ?? 'Data tidak ada.'}}</td> --}}
                             <td>
                                 <div class="dropdown">

@@ -72,4 +72,14 @@ class Recipient extends Model
     {
         return $this->bd->age;
     }
+
+    public function getByKecamatan() {
+        $kecId = \Auth::user()->Rts->Kelurahan->kecamatan_id;
+        return $this->whereHas('Rts.Kelurahan', function($q) use ($kecId) {$q->where('kecamatan_id', $kecId);})->orderBy('created_at', 'desc')->get();//kecamatan
+    }
+
+    public function getByKelurahan() {
+        $kelId = \Auth::user()->Rts->Kelurahan->id;
+        return $this->whereHas('Rts.Kelurahan', function($q) use ($kelId) {$q->where('id', $kelId);})->orderBy('created_at', 'desc')->get();//kelurahan
+    }
 }

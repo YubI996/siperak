@@ -2,36 +2,74 @@
     use App\Models\Recipient as P;
     use App\Models\Pokmas as Po;
     use App\Models\Log as l;
+    use App\Models\History as H;
     use Carbon\Carbon;
     use SimpleSoftwareIO\QrCode\Facades\QrCode;
     use Illuminate\Support\Facades\DB;
 
+    /**
+     * Write a log of the current user's action.
+     *
+     * @param string $ket description of the action
+     * @return void
+     */
     function logit($ket){
-        $logger = l::create([
-                'action' => $ket,
-                'actor' => Auth::id()
-                ]);
+        l::insert([
+            'action' => $ket,
+            'actor' => Auth::id(),
+            'created_at' => Carbon::now()
+        ]);
     }
+    /**
+     * Generate a random string of a specified length from a given character set.
+     * 
+     * @param int $length The length of the string to generate. Defaults to 15.
+     * @param string $keyspace The character set to use. Defaults to alphanumeric.
+     * @return string The generated string.
+     * @throws \RangeException if $length is not a positive integer.
+     */
     function random_slug(int $length = 15,
         string $keyspace = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'): string
     {
         if ($length < 1) {
             throw new \RangeException("Length must be a positive integer");
         }
-        $pieces = [];
-        $max = mb_strlen($keyspace, '8bit') - 1;
-        for ($i = 0; $i < $length; ++$i) {
-            $pieces []= $keyspace[random_int(0, $max)];
+        $keyspace_length = strlen($keyspace);
+        $random_string = '';
+        for ($i = 0; $i < $length; $i++) {
+            $random_string .= $keyspace[random_int(0, $keyspace_length - 1)];
         }
-        return implode('', $pieces);
+        return $random_string;
     }
-
     // status penerimaan bantuan terbaru berdasarkan slug
     function get_status_trima($slug):String
     {
-        return P::where("slug", $slug)->first()->Histories()->latest()->first()->status_trima;
+        $P = P::where("slug", $slug)->first();
+        $H = $P->Histories()->latest()->first();
+        $status_adm = $H->status_trima;
+        return $status_adm;
     }
-
+    /**
+     * Jumlah penerima bantuan yang mengajukan penerimaan.
+     * 
+     * @return int The count of recipients who have submitted a request for assistance.
+     */
+    function get_pengajuan_count() {
+        try {
+            $count = H::whereIn('id', function ($query)
+            {
+                $query->select(DB::raw('MAX(id)'))
+                    ->from('histories')
+                    ->whereRaw('histories.recipient = histories.recipient')
+                    ->groupBy('recipient');
+            })
+            ->where('status_trima', '=', 'Mengajukan Penerimaan')
+            ->count();
+            return $count;
+        } catch (\Exception $e) {
+            return 0;
+        }
+    }
     // jumlah penerima bantuan aktif
     function count_active_recipient():int
     {
@@ -45,73 +83,83 @@
                                     ->get()
                                     ->pluck('count', 'penyakit')
                                     ->toArray();
+    if ($penyakit_count === null) {
+        $penyakit_count = 0;
+    }
     return $penyakit_count;
     }
-
     function getMonthlyCounts($status_trima){
         // Get the oldest and newest history records
-        $oldestHistory = DB::table('histories')
-            ->orderBy('created_at', 'asc')
-            ->first();
-        $newestHistory = DB::table('histories')
-            ->orderBy('created_at', 'desc')
-            ->first();
-
-        // Determine the starting and ending months for the count
+        $oldestHistory = DB::table('histories')->orderBy('created_at', 'asc')->first();
+        $newestHistory = DB::table('histories')->orderBy('created_at', 'desc')->first();
+    
+        if (null === $oldestHistory || null === $newestHistory) {
+            throw new \Exception('No history records found');
+        }
+    
         $startingMonth = new DateTime($oldestHistory->created_at);
         $endingMonth = new DateTime($newestHistory->created_at);
         $currentMonth = new DateTime();
-
-            // Initialize an empty array to store the monthly counts
-            $monthlyCounts = [];
-
-            while ($startingMonth <= $endingMonth && $startingMonth <= $currentMonth) {
-                // Format the month as a string
-                $monthName = $startingMonth->format('F Y');
-
-                // Count the number of 'Menerima' statuses for the given month
-                $count = DB::table('histories')
-                    ->where('status_trima', $status_trima)
+    
+        $monthlyCounts = [];
+        $monthlyRec = [];
+        
+        while ($startingMonth <= $endingMonth && $startingMonth <= $currentMonth) {
+            $monthName = $startingMonth->format('F Y');
+            $filteredRec = [];
+    
+            foreach ($monthlyRec as $key => $recID) {
+                $statusRec = H::whereYear('created_at', '=', $startingMonth->format('Y'))
                     ->whereMonth('created_at', '=', $startingMonth->format('m'))
-                    ->count();
-
-                // If there is no data for a month, use the count from the previous month
-                if ($count == 0 && count($monthlyCounts) > 0) {
-                    $lastMonthName = array_key_last($monthlyCounts);
-                    $count = $monthlyCounts[$lastMonthName];
-                }
-
-                // Add the count to the array
-                $monthlyCounts[$monthName] = $count;
-
-                // Move to the next month
-                $startingMonth->modify('+1 month');
-
-                // If there is no data for a month, use the count from the previous month
-                if ($count == 0 && count($monthlyCounts) > 1) {
-                    end($monthlyCounts);
-                    $lastMonthCount = current($monthlyCounts);
-                    $monthlyCounts[$monthName] = $lastMonthCount;
+                    ->where('recipient', $recID)
+                    ->value('status_trima');
+                if (!empty($statusRec) && ($statusRec == $status_trima)) {
+                    $filteredRec[] = $recID;
                 }
             }
-
-            return $monthlyCounts;
-        }
-
-        function getStatusRumahCounts() {
-            $counts = DB::table('recipients')
-                        ->select('status_rumah', DB::raw('count(*) as count'))
-                        ->where('status_trima', 'Menerima')
-                        ->groupBy('status_rumah')
-                        ->get();
-
-            $data = [];
-            foreach ($counts as $count) {
-                // $data["asa"] = $count->count;
-                $data[$count->status_rumah] = $count->count;
+    
+            if (!empty($filteredRec)) {
+                $monthlyRec = $filteredRec;
             }
-            return $data;
+    
+            $currentRec = H::where('status_trima', $status_trima)
+                ->whereYear('created_at', '=', $startingMonth->format('Y'))
+                ->whereMonth('created_at', '=', $startingMonth->format('m'))
+                ->pluck('recipient')
+                ->toArray();
+    
+            if (empty($currentRec) && !empty($monthlyRec)) {
+                $monthlyCounts[$monthName] = !empty($monthlyCounts) ? end($monthlyCounts) : 0;
+            } elseif (empty($currentRec) && empty($monthlyRec)) {
+                $monthlyCounts[$monthName] = 0;
+            } elseif (!empty($currentRec) && !empty($monthlyRec)) {
+                $monthlyRec = array_merge($monthlyRec, $currentRec);
+                $monthlyCounts[$monthName] = count($monthlyRec);
+            } else {
+                $monthlyCounts[$monthName] = count($currentRec);
+                $monthlyRec = $currentRec;
+            }
+    
+            $startingMonth->modify('+1 month');
         }
+    
+        return $monthlyCounts;
+    }
+    
+    function getStatusRumahCounts() {
+        $counts = DB::table('recipients')
+                    ->select('status_rumah', DB::raw('count(*) as count'))
+                    ->where('status_trima', 'Menerima')
+                    ->groupBy('status_rumah')
+                    ->get();
+
+        $data = [];
+        foreach ($counts as $count) {
+            // $data["asa"] = $count->count;
+            $data[$count->status_rumah] = $count->count;
+        }
+        return $data;
+    }
 
 
     // Jumlah penerima Laki-laki

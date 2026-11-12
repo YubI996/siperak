@@ -22,7 +22,9 @@
 @endsection
 
 @section('papan-kanan')
-    <button id="tambah-button" type="button" class="btn btn-outline-primary pull-right">Tambah Penerima</button>
+    @if (\Auth::user()->role_id === 6)
+        <button id="tambah-button" type="button" class="btn btn-outline-primary pull-right">Tambah Penerima</button>
+    @endif
     <button id="kembali-button" type="button" class="btn btn-outline-secondary pull-right">Batal</button>
 @endsection
 
@@ -40,8 +42,14 @@
                             <th>Umur</th>
                             <th>Alamat</th>
                             <th>Penyakit</th>
-                            <th>Status</th>
-                            <th class="datatable-nosort">Action</th>
+                            <th>Status Penerimaan</th>
+                            @if (in_array(\Auth::user()->role_id, [1,3,6]) )
+                                <th>Status Administrasi</th>
+                            @endif
+                            @if (in_array(\Auth::user()->role_id, [1,3,5]) )
+                                <th>Status Verifikasi</th>
+                                <th class="datatable-nosort">Action</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
@@ -54,32 +62,109 @@
                             <td>{{$data->getage()}} Tahun</td>
                             <td>{{$data->alamat}}</td>
                             <td>{{$data->penyakit}}</td>
-                            <td>
-                                @php
-                                    $status = get_status_trima($data->slug);
-                                    switch ($status) {
-                                        case 'Menerima':
-                                            $badge = "badge-success";
-                                            break;
-                                        case 'Diajukan':
-                                            $badge = "badge-warning";
-                                            break;
+                            <td>{{$data->status_trima}}</td>
+                            @if (in_array(\Auth::user()->role_id, [1,3]))
+                                <td>
+                                    @php
+                                        $status = get_status_trima($data->slug);
+                                        switch ($status) {
+                                            case 'Menerima':
+                                                $badge = "badge-success";
+                                                break;
+                                            case 'Mengajukan Penolakan':
+                                                $badge = "badge-warning";
+                                                break;
+                                            case 'Mengajukan Penerimaan':
+                                                $badge = "badge-warning";
+                                                break;
+                                            case 'Mengantre':
+                                                $badge = "badge-warning";
+                                                break;
+                                            case 'Pindah':
+                                                $badge = "badge-danger";
+                                                break;
+                                            case 'Meninggal':
+                                                $badge = "badge-danger";
+                                                break;
+                                            case 'Menolak':
+                                                $badge = "badge-danger";
+                                                break;
+                                            case 'Ditolak':
+                                                $badge = "badge-warning";
+                                                break;
 
-                                        default:
-                                            $badge = "badge-secondary";
-                                            break;
-                                    }
-                                @endphp
-                                <div id="upStat">
-                                    <span style=" cursor:pointer;" class="badge {{$badge}}" data-toggle="tooltip" data-placement="top" title="" data-original-title="Klik untuk mengubah status">
-                                        <a onclick="upStat('{{ route('histories.store') }}', '{{ $data->slug }}')" data-toggle="modal" data-target="#ubah-status" url="{{ route('histories.store') }}" slug="{{ $data->slug }}">
-                                        {{-- <a onclick="upStat('{{ route('histories.store') }}','$data_slug')"  data-toggle="modal" data-target="#ubah-status" url="{{ route('histories.store') }}" slug="{{$data->slug}}"> --}}
-                                            {{get_status_trima($data->slug) ?? 'Data tidak ada.'}}
-                                        </a>
-                                    </span>
-                                    <br>
-                                </div>
-                            </td>
+                                            default:
+                                                $badge = "badge-secondary";
+                                                break;
+                                        }
+                                    @endphp
+                                    <div id="upStat">
+                                        <span style=" cursor:pointer;" class="badge {{$badge}}" data-toggle="tooltip" data-placement="top" title="" data-original-title="Klik untuk mengubah status">
+                                            <a onclick="upStat('{{ route('recipients.upStat') }}', '{{ $data->slug }}')" data-toggle="modal" data-target="#ubah-status" url="{{ route('recipients.upStat') }}" slug="{{ $data->slug }}">
+                                            {{-- <a onclick="upStat('{{ route('histories.store') }}','$data_slug')"  data-toggle="modal" data-target="#ubah-status" url="{{ route('histories.store') }}" slug="{{$data->slug}}"> --}}
+                                                {{get_status_trima($data->slug) ?? 'Data tidak ada.'}}
+                                            </a>
+                                        </span>
+                                        <br>
+                                    </div>
+                                </td>
+                            @elseif (\Auth::user()->role_id == 6)
+                                <td>
+                                    @php
+                                        $status = get_status_trima($data->slug);
+                                        switch ($status) {
+                                            case 'Menerima':
+                                                $badge = "badge-success";
+                                                break;
+                                            case 'Diajukan':
+                                                $badge = "badge-warning";
+                                                break;
+
+                                            default:
+                                                $badge = "badge-secondary";
+                                                break;
+                                        }
+                                    @endphp
+                                    <div id="upStat">
+                                        <span style=" cursor:pointer;" class="badge {{$badge}}" data-toggle="tooltip" data-placement="top" title="" data-original-title="Klik untuk mengubah status">
+                                            <a onclick="upStat('{{ route('recipients.upStat') }}', '{{ $data->slug }}')" data-toggle="modal" data-target="#ubah-status" url="{{ route('recipients.upStat') }}" slug="{{ $data->slug }}">
+                                            {{-- <a onclick="upStat('{{ route('histories.store') }}','$data_slug')"  data-toggle="modal" data-target="#ubah-status" url="{{ route('histories.store') }}" slug="{{$data->slug}}"> --}}
+                                                {{get_status_trima($data->slug) ?? 'Data tidak ada.'}}
+                                            </a>
+                                        </span>
+                                        <br>
+                                    </div>
+                                </td>
+                            @endif
+                            @if (in_array(\Auth::user()->role_id, [1,5]))
+                                <td>
+                                    @php
+                                        $status = $data->status_verif;
+                                        // dd($data);
+                                        switch ($status) {
+                                            case 'Diverifikasi':
+                                                $badge = "badge-success";
+                                                break;
+                                            case 'Belum Diverifikasi':
+                                                $badge = "badge-warning";
+                                                break;
+
+                                            default:
+                                                $badge = "badge-secondary";
+                                                break;
+                                        }
+                                    @endphp
+                                    <div id="upStat">
+                                        <span style=" cursor:pointer;" class="badge {{$badge}}" data-toggle="tooltip" data-placement="top" title="" data-original-title="Klik untuk mengubah status">
+                                            <a class="updateVerif" data-toggle="modal" data-target="#ubah-status-verif" url="{{ route('recipients.upStatVerif', $data->slug) }}" slug="{{ $data->slug }}">
+                                            {{-- <a class="updateVerif" onclick="upStatVerif('{{ route('recipients.upStatVerif') }}', '{{ $data->slug }}')" data-toggle="modal" data-target="#ubah-status-verif" url="{{ route('recipients.upStatVerif') }}" slug="{{ $data->slug }}"> --}}
+                                                {{$status?? 'kosong.'}}
+                                            </a>
+                                        </span>
+                                        <br>
+                                    </div>
+                                </td>
+                            @endif
                             {{-- <td>{{$data->Histories[0]->status_trima ?? 'Data tidak ada.'}}</td> --}}
                             <td>
                                 <div class="dropdown">
@@ -89,8 +174,10 @@
                                     </a>
                                     <div class="dropdown-menu dropdown-menu-right dropdown-menu-icon-list">
                                         <a class="dropdown-item view-data" id="{{$data->slug}}" url="{{ url('recipients', $data->slug) }}" href="#"  data-toggle="modal" data-target="#view-penerima"><i class="dw dw-eye"></i> View</a>
-                                        <a class="dropdown-item edit-data" id="edit-{{$data->slug}}" url="{{ route('recipients.edit', $data->slug) }}" aksi="{{ route('recipients.update', $data->slug) }}" href="#"><i class="dw dw-edit2"></i> Edit</a>
-                                        <a class="dropdown-item delete-data" href="#" data-toggle="modal" url="{{ route('recipients.destroy', $data->slug) }}" idx="{{$data->slug}}" data-target="#confirm-hapus"><i class="dw dw-delete-3"></i>Delete</a>
+                                        @if (in_array(\Auth::user()->role_id, [1,6]))
+                                            <a class="dropdown-item edit-data" id="edit-{{$data->slug}}" url="{{ route('recipients.edit', $data->slug) }}" aksi="{{ route('recipients.update', $data->slug) }}" href="#"><i class="dw dw-edit2"></i> Edit</a>
+                                            <a class="dropdown-item delete-data" href="#" data-toggle="modal" url="{{ route('recipients.destroy', $data->slug) }}" idx="{{$data->slug}}" data-target="#confirm-hapus"><i class="dw dw-delete-3"></i>Delete</a>
+                                        @endif
                                         <a class="dropdown-item qr-data" href="{{ route('recipients.qr', $data->slug) }}"  target="_blank" url="{{ route('recipients.qr', $data->slug) }}" idx="{{$data->slug}}"><i class="dw dw-compass"></i>Kode QR</a>
 
                                     </div>
@@ -110,173 +197,174 @@
             </div>
         </div>
     <!-- Simple Datatable End -->
+    @if (\Auth::user()->role_id === 6)
+        <!-- form input penerima-->
+        {{-- ubah form input ini menjadi form input dan edit, keterangan input atau edit diset lewat jquery.
+            pemanggilan input lewat button tambah penerima, menyiapkan form untuk input dengan ngeset action form ke insert, dan keterangan form input.
+            trigger edit lewat menu edit di data row. Menyiapkan form untuk edit dengan mengeset action form ke update, populating old values, dan keterangan form edit.--}}
+            <div class="pd-20 card-box mb-30" id="form-box">
+                <div class="clearfix">
+                    <div class="pull-left">
+                        <h4 class="text-blue h4 judul-form"></h4>{{--set judul form--}}
+                        <p class="mb-30 ket-form"></p>{{--set keterangan form, +edit data {{nama_penerima}} --}}
+                    </div>
 
-    <!-- form input penerima-->
-    {{-- ubah form input ini menjadi form input dan edit, keterangan input atau edit diset lewat jquery.
-        pemanggilan input lewat button tambah penerima, menyiapkan form untuk input dengan ngeset action form ke insert, dan keterangan form input.
-        trigger edit lewat menu edit di data row. Menyiapkan form untuk edit dengan mengeset action form ke update, populating old values, dan keterangan form edit.--}}
-        <div class="pd-20 card-box mb-30" id="form-box">
-            <div class="clearfix">
-                <div class="pull-left">
-                    <h4 class="text-blue h4 judul-form"></h4>{{--set judul form--}}
-                    <p class="mb-30 ket-form"></p>{{--set keterangan form, +edit data {{nama_penerima}} --}}
                 </div>
+                <form name="input-penerima" id="input-penerima" method="POST" action="" enctype="multipart/form-data">
+                    @csrf
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Nama Lengkap</label>
+                        <div class="col-sm-12 col-md-10">
+                            <input class="form-control" type="text" placeholder="Nama Lengkap" id="nama" name="nama"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Tanggal Lahir</label>
+                        <div class="col-sm-12 col-md-10">
+                            <input class="form-control " placeholder="Pilih tanggal lahir" type="date" name="bd" id="bd"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Jenis Kelamin</label>
+                                <div class="custom-control custom-radio mb-5">
+                                    <input type="radio" id="jk1" name="jenkel"
+                                        class="custom-control-input" value="Laki-laki" />
+                                    <label class="custom-control-label" for="jk1">Laki-laki</label>
+                                </div>
+                                <div class="custom-control custom-radio mb-5">
+                                    <input type="radio" id="jk2" name="jenkel"
+                                        class="custom-control-input" value="Perempuan" />
+                                    <label class="custom-control-label" for="jk2">Perempuan</label>
+                                </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Nomor Induk Kependudukan (NIK)</label>
+                        <div class="col-sm-12 col-md-10">
+                            <input class="form-control" type="number" placeholder="Nomor Induk Kependudukan(NIK)" id="nik" name="nik"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Alamat</label>
+                        <div class="col-sm-12 col-md-10">
+                            <input class="form-control" type="text" placeholder="Alamat" id="alamat" name="alamat"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Pekerjaan</label>
+                        <div class="col-sm-12 col-md-10">
+                            <input class="form-control" type="text" placeholder="Pekerjaan" id="pekerjaan" name="pekerjaan"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Penyakit</label>
+                        <div class="col-sm-12 col-md-10">
+                            <input class="form-control" type="text" placeholder="Penyakit" id="penyakit" name="penyakit"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Kecamatan</label>
+                        <div class="col-sm-12 col-md-10">
+                            <select class="custom-select" name="kec" id="kec" onchange="popKel(this.options[this.selectedIndex].value)">
+                                <option selected="0">Pilih Kecamatan...</option>
+                                @forelse ($kecs as $dc)
+                                <option value="{{$dc->id}}">Kecamatan {{$dc->nama_kec}}</option>
+                                @empty
+                                <option value="">Data Kecamatan tidak ditemukan</option>
+                                @endforelse
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Kelurahan</label>
+                        <div class="col-sm-12 col-md-10">
+                            <select class="custom-select col-12" name="kel" id="kel" onchange="popRt(this.options[this.selectedIndex].value)">
+
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Rukun Tetangga (RT)</label>
+                        <div class="col-sm-12 col-md-10">
+                            <select class="custom-select col-12" name="rt" id="rt">
+
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Nomor Handphone</label>
+                        <div class="col-sm-12 col-md-10">
+                            <input class="form-control" type="number" placeholder="Nomor handphone" id="hp" name="no_hp"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Foto Penerima</label>
+                        <div class="custom-file col-sm-12 col-md-10">
+                            <input type="file" class="form-control-file form-control height-auto" name="foto_penerima" id="ft_p"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Foto Kartu Tanda Penduduk</label>
+                        <div class="custom-file col-sm-12 col-md-10">
+                            <input type="file" class="form-control-file form-control height-auto" name="foto_ktp" id="ft_ktp"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Foto Kartu Keluarga</label>
+                        <div class="custom-file col-sm-12 col-md-10">
+                            <input type="file" class="form-control-file form-control height-auto" name="foto_kk" id="ft_kk"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Foto Rumah/Tempat Tinggal</label>
+                        <div class="custom-file col-sm-12 col-md-10">
+                            <input type="file" class="form-control-file form-control height-auto" name="foto_rumah" id="ft_rumah"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Status Kepemilikan Tempat Tinggal</label>
+                                <div class="custom-control custom-radio mb-5">
+                                    <input type="radio" id="tmpt1" name="status_rumah"
+                                        class="custom-control-input" value="Milik Sendiri" />
+                                    <label class="custom-control-label" for="tmpt1">Milik Sendiri</label>
+                                </div>
+                                <div class="custom-control custom-radio mb-5">
+                                    <input type="radio" id="tmpt2" name="status_rumah"
+                                        class="custom-control-input" value="Mengontrak/Menyewa" />
+                                    <label class="custom-control-label" for="tmpt2">Mengontrak/Menyewa</label>
+                                </div>
+                                <div class="custom-control custom-radio mb-5">
+                                    <input type="radio" id="tmpt3" name="status_rumah"
+                                        class="custom-control-input" value="Menumpang" />
+                                    <label class="custom-control-label" for="tmpt3">Menumpang</label>
+                                </div>
+                    </div>
+                    <div class="form-group row ">
+                        <label class="col-sm-12 col-md-2 col-form-label">Koordinat Rumah Penerima</label>
+                        <div class="col-sm-12 col-md-10 ">
+                            <div id="map"></div>
+                            <input class="form-control" type="hidden" id="long" name="long"/>
+                            <input class="form-control" type="hidden" id="lat" name="lat" />
+                            <input class="form-control" type="hidden" id="actor" name="actor"  value="{{Auth::user()->id}}"/>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <label class="col-sm-12 col-md-2 col-form-label">Alasan Pengajuan</label>
+                        <div class="col-sm-12 col-md-10">
+                            <input class="form-control" type="text" placeholder="Isi alasan pengajuan" id="alasan" name="alasan"/>
+                        </div>
+                    </div>
+
+                    <div class="form-group row">
+                        <div class="col-md-10 col-sm-12"></div>
+                        <div class="col-md-2 col-sm-12">
+                            <button type="submit" class="btn btn-primary btn-block">Simpan</button>
+                        </div>
+                    </div>
+                </form>
 
             </div>
-            <form name="input-penerima" id="input-penerima" method="POST" action="" enctype="multipart/form-data">
-                @csrf
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Nama Lengkap</label>
-                    <div class="col-sm-12 col-md-10">
-                        <input class="form-control" type="text" placeholder="Nama Lengkap" id="nama" name="nama"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Tanggal Lahir</label>
-                    <div class="col-sm-12 col-md-10">
-                        <input class="form-control " placeholder="Pilih tanggal lahir" type="date" name="bd" id="bd"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Jenis Kelamin</label>
-                            <div class="custom-control custom-radio mb-5">
-                                <input type="radio" id="jk1" name="jenkel"
-                                    class="custom-control-input" value="Laki-laki" />
-                                <label class="custom-control-label" for="jk1">Laki-laki</label>
-                            </div>
-                            <div class="custom-control custom-radio mb-5">
-                                <input type="radio" id="jk2" name="jenkel"
-                                    class="custom-control-input" value="Perempuan" />
-                                <label class="custom-control-label" for="jk2">Perempuan</label>
-                            </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Nomor Induk Kependudukan (NIK)</label>
-                    <div class="col-sm-12 col-md-10">
-                        <input class="form-control" type="number" placeholder="Nomor Induk Kependudukan(NIK)" id="nik" name="nik"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Alamat</label>
-                    <div class="col-sm-12 col-md-10">
-                        <input class="form-control" type="text" placeholder="Alamat" id="alamat" name="alamat"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Pekerjaan</label>
-                    <div class="col-sm-12 col-md-10">
-                        <input class="form-control" type="text" placeholder="Pekerjaan" id="pekerjaan" name="pekerjaan"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Penyakit</label>
-                    <div class="col-sm-12 col-md-10">
-                        <input class="form-control" type="text" placeholder="Penyakit" id="penyakit" name="penyakit"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Kecamatan</label>
-                    <div class="col-sm-12 col-md-10">
-                        <select class="custom-select" name="kec" id="kec" onchange="popKel(this.options[this.selectedIndex].value)">
-                            <option selected="0">Pilih Kecamatan...</option>
-                            @forelse ($kecs as $dc)
-                            <option value="{{$dc->id}}">Kecamatan {{$dc->nama_kec}}</option>
-                            @empty
-                            <option value="">Data Kecamatan tidak ditemukan</option>
-                            @endforelse
-                        </select>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Kelurahan</label>
-                    <div class="col-sm-12 col-md-10">
-                        <select class="custom-select col-12" name="kel" id="kel" onchange="popRt(this.options[this.selectedIndex].value)">
-
-                        </select>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Rukun Tetangga (RT)</label>
-                    <div class="col-sm-12 col-md-10">
-                        <select class="custom-select col-12" name="rt" id="rt">
-
-                        </select>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Nomor Handphone</label>
-                    <div class="col-sm-12 col-md-10">
-                        <input class="form-control" type="number" placeholder="Nomor handphone" id="hp" name="no_hp"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Foto Penerima</label>
-                    <div class="custom-file col-sm-12 col-md-10">
-                        <input type="file" class="form-control-file form-control height-auto" name="foto_penerima" id="ft_p"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Foto Kartu Tanda Penduduk</label>
-                    <div class="custom-file col-sm-12 col-md-10">
-                        <input type="file" class="form-control-file form-control height-auto" name="foto_ktp" id="ft_ktp"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Foto Kartu Keluarga</label>
-                    <div class="custom-file col-sm-12 col-md-10">
-                        <input type="file" class="form-control-file form-control height-auto" name="foto_kk" id="ft_kk"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Foto Rumah/Tempat Tinggal</label>
-                    <div class="custom-file col-sm-12 col-md-10">
-                        <input type="file" class="form-control-file form-control height-auto" name="foto_rumah" id="ft_rumah"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Status Kepemilikan Tempat Tinggal</label>
-                            <div class="custom-control custom-radio mb-5">
-                                <input type="radio" id="tmpt1" name="status_rumah"
-                                    class="custom-control-input" value="Milik Sendiri" />
-                                <label class="custom-control-label" for="tmpt1">Milik Sendiri</label>
-                            </div>
-                            <div class="custom-control custom-radio mb-5">
-                                <input type="radio" id="tmpt2" name="status_rumah"
-                                    class="custom-control-input" value="Mengontrak/Menyewa" />
-                                <label class="custom-control-label" for="tmpt2">Mengontrak/Menyewa</label>
-                            </div>
-                            <div class="custom-control custom-radio mb-5">
-                                <input type="radio" id="tmpt3" name="status_rumah"
-                                    class="custom-control-input" value="Menumpang" />
-                                <label class="custom-control-label" for="tmpt3">Menumpang</label>
-                            </div>
-                </div>
-                <div class="form-group row ">
-                    <label class="col-sm-12 col-md-2 col-form-label">Koordinat Rumah Penerima</label>
-                    <div class="col-sm-12 col-md-10 ">
-                        <div id="map"></div>
-                        <input class="form-control" type="hidden" id="long" name="long"/>
-                        <input class="form-control" type="hidden" id="lat" name="lat" />
-                        <input class="form-control" type="hidden" id="actor" name="actor"  value="{{Auth::user()->id}}"/>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Alasan Pengajuan</label>
-                    <div class="col-sm-12 col-md-10">
-                        <input class="form-control" type="text" placeholder="Isi alasan pengajuan" id="alasan" name="alasan"/>
-                    </div>
-                </div>
-
-                <div class="form-group row">
-                    <div class="col-md-10 col-sm-12"></div>
-                    <div class="col-md-2 col-sm-12">
-                        <button type="submit" class="btn btn-primary btn-block">Simpan</button>
-                    </div>
-                </div>
-            </form>
-
-        </div>
-    <!-- akhir form input penerima -->
+        <!-- akhir form input penerima -->
+    @endif
 
     {{-- modal view --}}
         <div class="modal fade bs-example-modal-lg" id="view-penerima" tabindex="-1"
@@ -394,7 +482,7 @@
         </div>
     {{-- akhir modal view --}}
 
-    {{-- modal qr --}}
+    {{-- modal update status --}}
         <div class="modal fade" id="ubah-status" tabindex="-1" role="dialog"
             aria-labelledby="myLargeModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
@@ -406,8 +494,8 @@
                             </h2>
                         </div>
                         <form id="form-upstat" action="" method="POST">
-                        @csrf
-                        {{-- @method("PUT") --}}
+                            {{-- @method('PUT') --}}
+                            @csrf
                         <div class="col d-flex flex-column justify-content-center form-group">
                             <div class="form-group-row">
                                 <label for="status">Status Baru</label>
@@ -418,15 +506,23 @@
                                     id="status"
                                     name="status_trima">
                                     <option value="" disabled selected>Pilih status</option>
-                                    <optgroup label="Keputusan" data-max-options="2">
-                                        <option value="Menerima">Terima</option>
-                                        <option value="Ditolak">Tolak</option>
-                                    </optgroup>
-                                    <optgroup label="Kondisi" data-max-options="2">
-                                        <option value="Menolak">Menolak</option>
-                                        <option value="Meninggal">Meninggal</option>
-                                        <option value="Pindah">Pindah</option>
-                                    </optgroup>
+                                    @if (in_array(\Auth::user()->role_id, [1,3,5]))
+                                        <optgroup label="Keputusan" data-max-options="2">
+                                            <option value="Menerima">Terima</option>
+                                            <option value="Ditolak">Tolak</option>
+                                        </optgroup>
+                                        <optgroup label="Kondisi" data-max-options="2">
+                                            <option value="Menolak">Menolak</option>
+                                            <option value="Meninggal">Meninggal</option>
+                                            <option value="Pindah">Pindah</option>
+                                        </optgroup>
+                                    @elseif (\Auth::user()->role_id == 6)
+                                        <optgroup label="Pengajuan" data-max-options="2">
+                                            <option value="Mengajukan Penerimaan">Ajukan untuk diterima</option>
+                                            <option value="Mengajukan Penolakan">Ajukan untuk ditolak</option>
+                                            {{-- <option value="Mengantre">Mengantre</option> --}}
+                                        </optgroup>
+                                    @endif
                                 </select>
                             </div>
                             <div class="form-group-row">
@@ -435,7 +531,7 @@
                             </div>
                             <br>
                             <input type="hidden" name="slug" id="recipientslug" value="">
-                            <input type="hidden" name="actor" id="actor" value="{{Auth::id()}}">
+                            {{-- <input type="hidden" name="actor" id="actor" value="{{Auth::id()}}"> --}}
                             <div class="form-group-row mt-auto">
                                 <button data-dismiss="modal" class="form-control btn btn-secondary mx-auto">Batal</button>
                                 <button type="submit" class="form-control btn btn-primary mx-auto">Simpan</button>
@@ -446,7 +542,43 @@
                 </div>
             </div>
         </div>
-    {{-- akhir modal qr --}}
+    {{-- akhir modal update status --}}
+
+    {{--modal verifikasi kecamatan--}}
+        <div class="modal fade" id="ubah-status-verif" tabindex="-1" role="dialog"
+            aria-labelledby="myLargeModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content bg-success text-white">
+                    <div class="modal-body text-center">
+                        <h3 class="text-white mb-15">
+                            <i class="fa fa-exclamation-triangle"></i> KONFIRMASI
+                        </h3>
+                        <p>
+                            Ubah status verifikasi ajuan penerima ?<strong></strong>.
+                        </p>
+                        <div class="padding-bottom-30 row" style="max-width: 170px; margin: 0 auto">
+                            <div class="col-6">
+                                <button type="button"
+                                    class="btn btn-secondary border-radius-100 btn-block confirmation-btn"
+                                    data-dismiss="modal">
+                                    <i class="fa fa-times"></i>
+                                </button>
+
+                            </div>
+                            <div class="col-6">
+                                <button type="button"
+                                    class="btn btn-primary border-radius-100 btn-block confirmation-btn confirm-verif"
+                                    data-dismiss="modal" url="" idx="">
+                                    <i class="fa fa-check"></i>
+                                </button>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {{--akhir modal verifikasi kecamatan--}}
 
     {{-- modal hapus --}}
         <div class="modal fade" id="confirm-hapus" tabindex="-1" role="dialog"
@@ -455,7 +587,7 @@
                 <div class="modal-content bg-danger text-white">
                     <div class="modal-body text-center">
                         <h3 class="text-white mb-15">
-                            <i class="fa fa-exclamation-triangle"></i> KONFIRMASI
+                            <i class="fa fa-exclamation-triangle"></i>KONFIRMASI
                         </h3>
                         <p>
                             Anda akan menghapus data <strong></strong>.
@@ -517,6 +649,11 @@
                 $(".confirm-hapus").attr("url", $(this).attr('url'));
                 $(".confirm-hapus").attr("idx", $(this).attr('idx'));
             });
+            $(".updateVerif").click(function(){
+                $(".confirm-verif").attr("url", $(this).attr('url'));
+                $(".confirm-verif").attr("idx", $(this).attr('idx'));
+            });
+
             function upStat(url_rec, slug) {
                 // var url_rec = $("#upStat").attr("url");
                 // var slug = $("#upStat").attr("slug");
@@ -525,13 +662,35 @@
                 $("#recipientslug").attr("value",slug);
             }
             $("#upStat").click(function () {
-                console.log("Aaaaaaaaaaaaa")
+                // console.log("Aaaaaaaaaaaaa")
                 var url_rec = $(this).attr("url");
                 var slug = $(this).attr("slug");
-                console.log(slug);
+                // console.log(slug);
                 $("#form-upstat").attr("action",url_rec);
                 $("#recipientslug").attr("value",slug);
-             });
+            });
+
+            $(".confirm-verif").click(function(){
+                var url_verif = $(this).attr("url");
+                var idx =  $(this).attr("idx");
+                // console.log(url_verif);
+                $.ajax({
+                    type: "post", // Change type to post since you're updating data
+                    url: url_verif,
+                    dataType: "json",
+                    data: {
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function(response) {
+                        console.log(response);
+                        location.reload();
+                    },
+                    error: function(response) {
+                        console.error(response);
+                    }
+                });
+
+            });
 
             $(".confirm-hapus").click(function(){
                 var url_hapus = $(this).attr("url");
@@ -611,21 +770,23 @@
                             $('#carouselPenerima .gambar-rumah').attr("src", data.foto_rumah != null ? linkAsset+"/foto_rumah/"+ data.foto_rumah : "{{asset('admin/vendors/images/img404.gif')}}");
                     });
                 });
-            $("#tambah-button").click(function(){
+            if ($("#tambah-button").length != 0) {
+                $("#tambah-button").click(function(){
 
-                $(".text-blue,.judul-form").text('Input Data Penerima');
-                $(".ket-form").text('Mengajukan penerima Rantang Kasih');
-                $("#input-penerima").attr("action","{{route('recipients.store')}}");
-                var patcher = $(".patcher");
-                if (jQuery.contains(document, patcher[0])) {
-                    // $("#input-penerima").remove($(".patcher"));
-                    patcher.remove();
-                }
-                $("#form-box").show();
-                $("#data-box").hide();
-                $("#tambah-button").hide();
-                $("#kembali-button").show();
-            });
+                    $(".text-blue,.judul-form").text('Input Data Penerima');
+                    $(".ket-form").text('Mengajukan penerima Rantang Kasih');
+                    $("#input-penerima").attr("action","{{route('recipients.store')}}");
+                    var patcher = $(".patcher");
+                    if (jQuery.contains(document, patcher[0])) {
+                        // $("#input-penerima").remove($(".patcher"));
+                        patcher.remove();
+                    }
+                    $("#form-box").show();
+                    $("#data-box").hide();
+                    $("#tambah-button").hide();
+                    $("#kembali-button").show();
+                });
+            }
             $(".edit-data").click(function(){
                 // conditioning
                 $(".text-blue,.judul-form").text('Edit Data Penerima');

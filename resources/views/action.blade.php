@@ -6,14 +6,14 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script>
-    // ketika button dengan id delete di klik akan menjalankan fungsi dari sweetalert2
-    $('button#delete').on('click',function(e){
-        // mencegah button untuk memuat halaman saat tombol di klik
-        e.preventDefault();
-    // Menampilkan alert dialg dari sweetalert 2
-        var href = $(this).attr('href');
+// ketika button dengan id delete di klik akan menjalankan fungsi dari sweetalert2
+$('button#delete').on('click',function(e){
+    // mencegah button untuk memuat halaman saat tombol di klik
+    e.preventDefault();
+// Menampilkan alert dialg dari sweetalert 2
+    var href = $(this).attr('href');
             Swal.fire({
-            title: 'Hapus Data Ini?',
+                title: 'Hapus Data Ini?',
             text: "Perhatian data yang sudah di hapus tidak bisa di kembalikan!",
             icon: 'warning',
             showCancelButton: true,

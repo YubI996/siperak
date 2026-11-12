@@ -22,6 +22,7 @@ return new class extends Migration
             $table->string('sayur')->nullable();
             $table->string('buah')->nullable();
             $table->enum('waktu',['Siang', 'Malam'])->nullable();
+            $table->enum('status_verif',[0, 1])->default(0)->comment('oleh admin2 (dinkes)');//oleh admin2 (dinkes)
             $table->string('foto')->default('default.png');
             $table->timestamps();
         });

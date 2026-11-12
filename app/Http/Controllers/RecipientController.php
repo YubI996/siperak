@@ -28,11 +28,26 @@ class RecipientController extends Controller
      */
     public function index()
     {
-        $penerima = Recipient::with('Histories')->get();
-        $kecs = Kecamatan::all();
-        if ((Session()->get('showIt')!== NULL)){
-            echo Session()->get('showIt');
+        if (Auth::check()) {
+            $role = Auth::user()->role_id;
+        }else{
+            return redirect()->route('login');
         }
+        $r = new Recipient();
+        // dd();
+        if ($role <= 4 || $role == 7) {//para admin dan pokmas
+            $penerima = Recipient::with('Histories')->where('status_verif', 'Diverifikasi')->orderBy('created_at', 'desc')->get();
+        }
+        elseif ($role == 5) {
+            $penerima = $r->getByKecamatan(); //kecamatan
+        }
+        elseif ($role == 6) {$penerima = $r->getByKelurahan();}
+
+        else{$penerima = false;}
+        $kecs = Kecamatan::all();
+        // if ((Session()->get('showIt')!== NULL)){
+        //     dd(Session()->get('showIt'));
+        // }
         return view('recipients.index', compact('penerima', 'kecs'));
     }
 
@@ -280,7 +295,7 @@ class RecipientController extends Controller
         $image = \QrCode::format('png')
                     ->merge(asset('storage/logo/logo-bontang.png'), 0.3, true)
                     ->size(200)->errorCorrection('H')
-                    ->generate(url('/recipients/qr/'.$slug));
+                    ->generate(url('/penerima/'.$slug));
                     // ->generate(url('/penerima/qr/'.$slug));
         $data = 'kierkode/qr--' . $slug . '.png';
         Storage::disk('public')->put($data, $image);
@@ -312,13 +327,49 @@ class RecipientController extends Controller
 
     public function upStat(Request $request)
     {
-        dd($request);
-        $rId = Recipient::where('slug', $slug)->value('id');
+        // dd($request);
+        $r= Recipient::where('slug', $request->slug)->first();
         $hist = new History();
-        $history->recipient = $rId;
-        $history->status_trima = 'Menerima';
-        $history->alasan = 'Some reason';
-        $history->actor = 2;
-        $history->save();
+        $hist->recipient = $r->id;
+        if (in_array(Auth::user()->role_id,[1,5,3])) {
+            if (($request->status_trima == 'Menerima' || $request->status_trima == 'Mengajukan Penolakan')) {
+                $r->status_trima = 'Menerima';
+                $r->save();
+            }
+            else{
+                $r->status_trima = 'tidak Menerima';
+                $r->save();
+            }
+        }
+        $hist->status_trima = $request->status_trima;
+        $hist->alasan = $request->alasan;
+        $hist->actor = Auth::id();
+        $hasil = $hist->save();
+        if($hasil){
+            return back()->with(['success' => 'Data Berhasil Diubah!']);
+        }
+        else{
+            return back()->with(['warning' => 'Data Gagal Diubah!']);
+        }
     }
+
+    public function upStatVer($slug) {
+        $recipient = Recipient::where('slug', $slug)->first();
+
+        if (!$recipient) {
+            return response()->json(['error' => 'Recipient not found'], 404);
+        }
+        $stat = $recipient->status_verif;
+        if ($stat == 'Belum Diverifikasi'){
+            $recipient->status_verif = 'Diverifikasi'; // Update the status_verif field
+        }
+        else{
+            $recipient->status_verif = 'Belum Diverifikasi'; // Update the status_verif field
+        }
+        $recipient->save();
+        logit('Verifikasi penerima. Records: |'.$recipient->id.'|');//fungsi ada di Helpers
+
+        return response()->json(['success' => true]);
+    }
+
 }

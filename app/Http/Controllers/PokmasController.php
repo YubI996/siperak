@@ -21,6 +21,11 @@ class PokmasController extends Controller
      */
     public function index()
     {
+        if (Auth::check()) {
+            $role = Auth::user()->role_id;
+        }else{
+            return redirect()->route('login');
+        }
         $pokmases = Pokmas::with('Rts.Kelurahan.Kecamatan')->get();
         $kecs = Kecamatan::all();
 
@@ -144,7 +149,11 @@ class PokmasController extends Controller
 
     public function fetchPokmas()
     {
-        $pokmas = Pokmas::all()->pluck('nama','id');
-        return response()->json($pokmas);
+        try {
+            $pokmas = Pokmas::all()->pluck('nama','id');
+            return response()->json($pokmas);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
     }
 }

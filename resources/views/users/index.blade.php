@@ -127,12 +127,12 @@
                             <div class="custom-control custom-radio mb-5">
                                 <input type="radio" id="admin1" name="role_id"
                                     class="custom-control-input" value="3" />
-                                <label class="custom-control-label" for="admin1">Admin Satu</label>
+                                <label class="custom-control-label" for="admin1">Admin Dinas Sosial dan Pemberdayaan Masyarakat</label>
                             </div>
                             <div class="custom-control custom-radio mb-5">
                                 <input type="radio" id="admin2" name="role_id"
                                     class="custom-control-input" value="4" />
-                                <label class="custom-control-label" for="admin2">Admin Dua</label>
+                                <label class="custom-control-label" for="admin2">Admin Dinas Kesehatan</label>
                             </div>
                             <div class="custom-control custom-radio mb-5">
                                 <input type="radio" id="kecamatan" name="role_id"

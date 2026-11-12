@@ -131,4 +131,31 @@ class MenuController extends Controller
             'success' => 'Record deleted successfully!'
         ]);
     }
+
+    public function get_menu()
+    {
+        // $menus = Menu::whereHas('Pokmas', function($q)
+        // {
+        //     $q->whereHas('Rts', function($qr)
+        //     {
+        //         $qr->whereHas('Kelurahan', function($qrs)
+        //         {
+        //             // $qrs->where('nama_kel', "Belimbing");
+        //             $qrs->where('nama_kel', \Auth::user()->Rts->Kelurahan->nama_kel);
+        //         });
+        //     });
+        // })->latest('created_at')->get();
+        $menus = Menu::whereHas('Pokmas.Rts.Kelurahan', function($query)
+        {
+            $query->where('nama_kel', \Auth::user()->Rts->Kelurahan->nama_kel);
+        })->with('Pokmas')->latest('created_at')->get();
+        // dd($menus);
+
+        if (empty($menus)) {
+            return response()->json([
+                'error' => 'Data Penerima tidak ditemukan!'
+            ]);
+        }
+        Return response()->json($menus);
+    }
 }

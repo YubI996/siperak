@@ -74,7 +74,8 @@ class DeliveryController extends Controller
      */
     public function show(D $delivery)
     {
-        //
+        $delivery = D::where('id', $delivery->id)->with('Penerima', 'Pengantar', 'Menus.Pokmas.Rts.Kelurahan.Kecamatan')->get();
+        return response()->json($delivery);
     }
 
     /**
@@ -87,7 +88,7 @@ class DeliveryController extends Controller
     {
 
         // $data['penerima'] = D::find(->with('Histories','Rts.Kelurahan.Kecamatan')->first();
-        $delivery = D::where('id', $delivery->id)->with('Penerima', 'Pengantar', 'Menus.Pokmas.Rts.Kelurahan.Kecamatan')->get();
+        $delivery = D::where('id', $delivery->id)->with('Penerima','Pengantar', 'Menus.Pokmas.Rts.Kelurahan.Kecamatan')->get();
         return response()->json($delivery);
     }
 

@@ -17,12 +17,18 @@
                 @csrf
                 @method("PUT")
                 <div class="form-group row">
-                    <label class="col-sm-12 col-md-2 col-form-label">Penerima</label>
+                    <label class="col-sm-12 col-md-2 col-form-label">Peneriama</label>
                     <div class="col-sm-12 col-md-10">
                         <input class="form-control" type="text" readonly value="{{ $Dv->Penerima->nama }}">
                     </div>
                 </div>
-                <input class="form-control" type="hidden" name="penerima" id="penerima" value="10"/>
+                <div class="form-group row">
+                    <label class="col-sm-12 col-md-2 col-form-label">Menu</label>
+                    <div class="col-sm-12 col-md-10">
+                        <input class="form-control" type="text" readonly value="{{ "Makan ". $Dv->Menus->waktu. " Pokmas ".$Dv->Menus->Pokmas->nama }}">
+                    </div>
+                </div>
+                <input class="form-control" type="hidden" name="penerima" id="penerima" value="{{$Dv->Penerima->id}}"/>
                 <input class="form-control" type="hidden" id="menu" name="menu" value="{{$Dv->menu}}"/>
                 <input class="form-control" type="hidden" id="pengantar" name="pengantar" value="{{$Dv->pengantar}}"/>
 

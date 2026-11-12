@@ -4,7 +4,7 @@
 </head>
 <body class="aligncenter">
     <div>
-            <h1 style="color: rgba(55,65,81,1);text-align: center;">Kode QR</h1>
+            <h1 style="color: rgba(55,65,81,1);text-align: center;">Kode QR Siperak</h1>
     </div>
 
     <div style="text-align: center;background-color: rgba(255,255,255);">
