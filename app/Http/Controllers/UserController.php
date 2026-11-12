@@ -19,7 +19,7 @@ class UserController extends Controller
      */
     public function index()
     {
-        $users = User::where('role_id', '>=', Auth()->user()->role)->with('Rts.kelurahan.kecamatan')->get();
+        $users = User::with('Rts.kelurahan.kecamatan')->get();
         $kecs = Kecamatan::all();
         return view('users.index', compact('users', 'kecs'));
     }
@@ -42,8 +42,14 @@ class UserController extends Controller
      */
     public function store(Request $request)
     {
-
-        $baru = $request->all();
+        // Akun hanya dibuat oleh super admin (rute users dijaga role:1); tidak ada pendaftaran publik.
+        $baru = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email',
+            'password' => 'required|string|min:8',
+            'role_id' => 'required|integer|between:1,8',
+            'rt_id' => 'required|integer|exists:rts,id',
+        ]);
         $baru["password"] = Hash::make($baru["password"]);
         $create = User::create($baru);
         // dd($create);
@@ -89,10 +95,15 @@ class UserController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $user = User::find($id);
-        $add = $request->all();
-        // dd($user->password);
-        if($add["password"] === null){
+        $user = User::findOrFail($id);
+        $add = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email,'.$user->id,
+            'password' => 'nullable|string|min:8',
+            'role_id' => 'required|integer|between:1,8',
+            'rt_id' => 'required|integer|exists:rts,id',
+        ]);
+        if(empty($add["password"])){
             $add["password"] = $user->password;
         }
         else{
@@ -100,7 +111,7 @@ class UserController extends Controller
         }
 
         $user->fill($add);
-        $hasil = $user->push();
+        $hasil = $user->save();
         if($hasil){
             return back()->with(['success' => 'Data Berhasil Diubah!']);
         }
@@ -117,7 +128,10 @@ class UserController extends Controller
      */
     public function destroy($id)
     {
-        $user = User::find($id);
+        $user = User::findOrFail($id);
+        if ($user->id === Auth::id()) {
+            return back()->with(['warning' => 'Akun yang sedang dipakai tidak bisa dihapus.']);
+        }
         $hasil = $user->delete();
         if($hasil){
             return back()->with(['success' => 'Data Berhasil Dihapus!']);

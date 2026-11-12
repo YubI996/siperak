@@ -40,13 +40,14 @@
                                     <span class="micon dw dw-user-11"></span><span class="mtext">Kelompok Masyarakat</span>
                                 </a>
                             </li>
-                            @if (in_array(\Auth::user()->role_id, [1,7]))
                                 <li>
                                     <a href="{{route('anggotas.index')}}" class="dropdown-toggle no-arrow">
                                         <span class="micon dw dw-user-11"></span><span class="mtext"> Anggota PokMas</span>
                                     </a>
                                 </li>
-                            @endif
+                        @endif
+                        {{-- Akun dibuat dan dikelola super admin saja (rute users: role:1). --}}
+                        @if (\Auth::user()->role_id == 1)
                                 <li>
                                     <a href="{{route('users.index')}}" class="dropdown-toggle no-arrow">
                                         <span class="micon dw dw-user-12"></span><span class="mtext">Pengguna</span>
