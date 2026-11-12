@@ -21,10 +21,13 @@ class AuthenticationTest extends TestCase
     public function test_users_can_authenticate_using_the_login_screen()
     {
         $user = User::factory()->create();
+        // reCAPTCHA tidak dihubungi dari tes.
+        \Anhskohbo\NoCaptcha\Facades\NoCaptcha::shouldReceive('verifyResponse')->once()->andReturn(true);
 
         $response = $this->post('/login', [
             'email' => $user->email,
             'password' => 'password',
+            'g-recaptcha-response' => 'token-uji',
         ]);
 
         $this->assertAuthenticated();

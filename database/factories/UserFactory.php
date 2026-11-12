@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -18,7 +19,21 @@ class UserFactory extends Factory
     public function definition()
     {
         return [
-            'role_id' => 3,
+            'role_id' => function () {
+                // Peran dan RT wajib ada (FK); di DB uji yang kosong buat seperlunya.
+                DB::table('roles')->insertOrIgnore(['id' => 3, 'nama' => 'admin1']);
+
+                return 3;
+            },
+            'rt_id' => function () {
+                if ($id = DB::table('rts')->value('id')) {
+                    return $id;
+                }
+                $kec = DB::table('kecamatans')->insertGetId(['nama_kec' => 'Uji']);
+                $kel = DB::table('kelurahans')->insertGetId(['nama_kel' => 'Uji', 'kecamatan_id' => $kec]);
+
+                return DB::table('rts')->insertGetId(['nama_rt' => '001', 'kelurahan_id' => $kel]);
+            },
             'name' => fake()->name(),
             'email' => fake()->safeEmail(),
             'email_verified_at' => now(),

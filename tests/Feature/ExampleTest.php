@@ -12,10 +12,9 @@ class ExampleTest extends TestCase
      *
      * @return void
      */
-    public function test_the_application_returns_a_successful_response()
+    public function test_root_sends_guest_to_login()
     {
-        $response = $this->get('/');
-
-        $response->assertStatus(200);
+        $this->get('/')->assertRedirect(route('home2'));
+        $this->get(route('home2'))->assertRedirect(route('login'));
     }
 }
