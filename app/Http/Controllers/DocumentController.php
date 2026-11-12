@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Document;
+use App\Support\Unggahan;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -45,24 +46,10 @@ class DocumentController extends Controller
         $validatedData = $request->validate([
             'nama_berkas' => 'required|string|max:255',
             'nomor_tanggal' => 'required|string|max:255',
-            'file_berkas' => 'required|file|mimes:pdf,doc,docx,xls,xlsx|max:2048', // Adjust allowed file types and size limit as needed
+            'file_berkas' => 'required|'.Unggahan::ATURAN_DOKUMEN,
         ]);
-        // Handle file upload
-        if ($request->hasFile('file_berkas')) {
-            // Ensure the file is valid and store it securely
-            $file = $request->file('file_berkas');
-
-             // Generate a sanitized file name from the request input
-            $fileName = preg_replace('/\s+/', '_', $validatedData['nama_berkas']) . '.' . $file->getClientOriginalExtension();
-
-            // Store the file in the public/documents directory
-            $filePath = $file->storeAs('documents', $fileName, 'public');
-        } else {
-            // Set a default or handle missing file scenario
-            $filePath = null;
-        return redirect()->route('documents.index')->with(['error'=> 'Dokumen tidak berhasil diunggah!']);
-
-        }
+        // Nama berkas acak: dokumen dengan nama_berkas sama tidak saling menimpa.
+        $filePath = 'documents/'.Unggahan::simpan($request->file('file_berkas'), 'documents');
         // dd($filePath);
         // Store document metadata in the database
         $document = Document::create([
@@ -114,7 +101,7 @@ class DocumentController extends Controller
         $validatedData = $request->validate([
             'nama_berkas' => 'required|string|max:255',
             'nomor_tanggal' => 'required|string|max:255',
-            'file_berkas' => 'nullable|file|mimes:pdf,doc,docx|max:2048', // File tidak wajib di-upload
+            'file_berkas' => 'nullable|'.Unggahan::ATURAN_DOKUMEN, // File tidak wajib di-upload
         ]);
         // dd($validatedData);
         // Cari dokumen berdasarkan ID
@@ -136,15 +123,7 @@ class DocumentController extends Controller
                 Storage::disk('public')->delete($document->file_berkas);
             }
 
-            // Upload file baru
-            $file = $request->file('file_berkas');
-            $fileName = time() . '-' . $file->getClientOriginalName();
-
-            // Sanitize file name to prevent security issues
-            $fileName = preg_replace('/[^a-zA-Z0-9\-\_\.]/', '', $fileName);
-
-            // Simpan file baru dan path-nya
-            $filePath = $file->storeAs('documents', $fileName, 'public');
+            $filePath = 'documents/'.Unggahan::simpan($request->file('file_berkas'), 'documents');
             $document->file_berkas = $filePath;
         }
         // dd($document);
@@ -238,7 +217,11 @@ class DocumentController extends Controller
 
         try {
             // Download the file
-            return Storage::disk('public')->download($filePath, basename($filePath));
+            // Berkas disimpan dengan nama acak; nama unduhan diambil dari nama_berkas.
+            $namaUnduh = (\Illuminate\Support\Str::slug($document->nama_berkas) ?: 'dokumen')
+                .'.'.pathinfo($filePath, PATHINFO_EXTENSION);
+
+            return Storage::disk('public')->download($filePath, $namaUnduh);
         } catch (\Throwable $e) {
             return redirect()->back()->with(['error' => 'Error downloading file!']);
         }

@@ -4,91 +4,81 @@ namespace App\Policies;
 
 use App\Models\Recipient;
 use App\Models\User;
-use Illuminate\Auth\Access\HandlesAuthorization;
+use App\Support\Peran;
+use App\Support\Wilayah;
 
+/**
+ * Siapa boleh apa terhadap data penerima.
+ *
+ * Kecamatan (5) dan kelurahan (6) hanya untuk penerima di wilayahnya;
+ * juru antar (8) tidak membuka data penerima (dia memakai halaman pindai QR).
+ */
 class RecipientPolicy
 {
-    use HandlesAuthorization;
-
-    /**
-     * Determine whether the user can view any models.
-     *
-     * @param  \App\Models\User  $user
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function viewAny(User $user)
+    public function viewAny(User $user): bool
     {
-        //
+        return in_array((int) $user->role_id, [
+            Peran::SUPER_ADMIN, Peran::WALIKOTA, Peran::ADMIN_DINSOS, Peran::ADMIN_DINKES,
+            Peran::KECAMATAN, Peran::KELURAHAN, Peran::POKMAS,
+        ], true);
     }
 
-    /**
-     * Determine whether the user can view the model.
-     *
-     * @param  \App\Models\User  $user
-     * @param  \App\Models\Recipient  $Recipient
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function view(User $user, Recipient $recipient)
+    public function view(User $user, Recipient $recipient): bool
     {
-        //
+        if (in_array((int) $user->role_id, Peran::LINTAS_WILAYAH, true)) {
+            return true;
+        }
+
+        return in_array((int) $user->role_id, [Peran::KECAMATAN, Peran::KELURAHAN], true)
+            && Wilayah::mencakup($user, $recipient);
     }
 
-    /**
-     * Determine whether the user can create models.
-     *
-     * @param  \App\Models\User  $user
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function create(User $user)
+    /** @param  int|string|null  $rtId  RT penerima baru */
+    public function create(User $user, $rtId = null): bool
     {
-        //
+        $role = (int) $user->role_id;
+
+        if (in_array($role, [Peran::SUPER_ADMIN, Peran::ADMIN_DINSOS], true)) {
+            return true;
+        }
+
+        return $role === Peran::KELURAHAN && Wilayah::rtDalamWilayah($user, $rtId);
     }
 
-    /**
-     * Determine whether the user can update the model.
-     *
-     * @param  \App\Models\User  $user
-     * @param  \App\Models\Recipient  $recipient
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function update(User $user, Recipient $recipient)
+    /** @param  int|string|null  $rtBaru  RT tujuan bila RT penerima ikut diubah */
+    public function update(User $user, Recipient $recipient, $rtBaru = null): bool
     {
-        //
+        $role = (int) $user->role_id;
+
+        if (in_array($role, [Peran::SUPER_ADMIN, Peran::ADMIN_DINSOS], true)) {
+            return true;
+        }
+
+        return $role === Peran::KELURAHAN
+            && Wilayah::mencakup($user, $recipient)
+            && ($rtBaru === null || $rtBaru === '' || Wilayah::rtDalamWilayah($user, $rtBaru));
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     *
-     * @param  \App\Models\User  $user
-     * @param  \App\Models\Recipient  $recipient
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function delete(User $user, Recipient $recipient)
+    public function delete(User $user, Recipient $recipient): bool
     {
-        //
+        return $this->update($user, $recipient);
     }
 
-    /**
-     * Determine whether the user can restore the model.
-     *
-     * @param  \App\Models\User  $user
-     * @param  \App\Models\Recipient  $recipient
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function restore(User $user, Recipient $recipient)
+    /** Toggle status_verif (Belum Diverifikasi / Diverifikasi). */
+    public function verifikasi(User $user, Recipient $recipient): bool
     {
-        //
+        $role = (int) $user->role_id;
+
+        return $role === Peran::SUPER_ADMIN
+            || ($role === Peran::KECAMATAN && Wilayah::mencakup($user, $recipient));
     }
 
-    /**
-     * Determine whether the user can permanently delete the model.
-     *
-     * @param  \App\Models\User  $user
-     * @param  \App\Models\Recipient  $recipient
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function forceDelete(User $user, Recipient $recipient)
+    /** Mengajukan / memutuskan status penerimaan (RecipientController@upStat). */
+    public function ubahStatus(User $user, Recipient $recipient): bool
     {
-        //
+        $role = (int) $user->role_id;
+
+        return in_array($role, [Peran::SUPER_ADMIN, Peran::ADMIN_DINSOS], true)
+            || ($role === Peran::KELURAHAN && Wilayah::mencakup($user, $recipient));
     }
 }

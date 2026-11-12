@@ -16,11 +16,14 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Auth;
 use PDF;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Database\QueryException;
+use App\Support\Unggahan;
 
 class RecipientController extends Controller
 {
+    /** Kolom foto penerima; juga nama folder di disk public. */
+    private const FOTO = ['foto_penerima', 'foto_ktp', 'foto_kk', 'foto_rumah'];
+
     /**
      * Display a listing of the resource.
      *
@@ -33,8 +36,8 @@ class RecipientController extends Controller
         }else{
             return redirect()->route('login');
         }
+        $this->authorize('viewAny', Recipient::class);
         $r = new Recipient();
-        // dd();
         if ($role <= 4 || $role == 7) {//para admin dan pokmas
             $penerima = Recipient::with('Histories')->where('status_verif', 'Diverifikasi')->orderBy('created_at', 'desc')->get();
         }
@@ -73,30 +76,14 @@ class RecipientController extends Controller
     // public function store(StoreRecipientRequest $request)
     public function store(Request $request)
     {
-        // dd($request);
-        $validasi = $this->validate($request, [
-            'foto_penerima' => 'image|nullable|max:10000',
-            'foto_ktp' => 'image|nullable|max:10000',
-            'foto_kk' => 'image|nullable|max:10000',
-            'foto_rumah' => 'image|nullable|max:10000'
-        ]);
-        // dd($validasi);
+        $this->authorize('create', [Recipient::class, $request->input('rt')]);
+        $this->validate($request, array_fill_keys(self::FOTO, 'nullable|'.Unggahan::ATURAN_FOTO));
 
-        $input = $request->all();
-        // $slug = ["slug" => random_slug()];
-        // $input = array_merge($input, $slug);
+        $input = $request->except(self::FOTO);
         $input["slug"] = random_slug();
-        $files = $request->file();
-        if (count($files) > 0){
-            foreach ($files as $fileField => $val) {
-                $filenameWithExt = $val->getClientOriginalName();
-                $filename = pathinfo($filenameWithExt, PATHINFO_FILENAME);
-                $extension = $val->getClientOriginalExtension();
-                $filenameSimpan = $filename.'_'.$input["slug"].'.'.$extension;
-                $path = $val->storeAs('public/'.$fileField, $filenameSimpan);
-                // array_fill($fileField,1,$path);
-                $input[$fileField] = $filenameSimpan;
-                // dd($input);
+        foreach (self::FOTO as $field) {
+            if ($request->hasFile($field)) {
+                $input[$field] = Unggahan::simpan($request->file($field), $field);
             }
         }
 
@@ -117,8 +104,8 @@ class RecipientController extends Controller
         $history = History::create([
             'recipient' => $recipient->id,
             'status_trima' => 'Diajukan',
-            'alasan' => $input['alasan'],
-            'actor' => $input['actor']
+            'alasan' => $request->input('alasan'),
+            'actor' => Auth::id(),
         ]);
         if($penerima && $history->id){
             logit('Input data Penerima. Records: |'.$recipient->id.'|'.$history->id.'|');//fungsi ada di Helpers
@@ -138,7 +125,8 @@ class RecipientController extends Controller
      */
     public function show($slug)
     {
-        $data['penerima'] = Recipient::where('slug', $slug)->with('Histories','Rts.Kelurahan.Kecamatan')->first();
+        $data['penerima'] = Recipient::where('slug', $slug)->with('Histories','Rts.Kelurahan.Kecamatan')->firstOrFail();
+        $this->authorize('view', $data['penerima']);
         return response()->json($data);
     }
 
@@ -177,7 +165,8 @@ class RecipientController extends Controller
      */
     public function edit($slug)
     {
-        $data['penerima'] = Recipient::where('slug', $slug)->with('Histories','Rts.Kelurahan.Kecamatan')->first();
+        $data['penerima'] = Recipient::where('slug', $slug)->with('Histories','Rts.Kelurahan.Kecamatan')->firstOrFail();
+        $this->authorize('update', $data['penerima']);
         return response()->json($data);
     }
 
@@ -218,41 +207,21 @@ class RecipientController extends Controller
         //         ->withErrors($validator)
         //         ->withInput();
         // }
-        $input = $request->all();
-        $receptor = Recipient::where("slug", $slug)->first();
-        //check if image is uploaded
-        $files = $request->file();
-        if (count($files) > 0) {
+        $receptor = Recipient::where("slug", $slug)->firstOrFail();
+        $this->authorize('update', [$receptor, $request->input('rt')]);
+        $this->validate($request, array_fill_keys(self::FOTO, 'nullable|'.Unggahan::ATURAN_FOTO));
 
-            //upload new files
-            foreach ($files as $fileField => $val) {
-            $filenameWithExt = $val->getClientOriginalName();
-            $filename = pathinfo($filenameWithExt, PATHINFO_FILENAME);
-            $extension = $val->getClientOriginalExtension();
-            $filenameSimpan = $filename.'_'.$slug['slug'].'.'.$extension;
-            $path = $val->storeAs('public/'.$fileField, $filenameSimpan);
-            $input[$fileField] = $filenameSimpan;
-
-            //delete old image
-            Storage::delete('public/'.$fileField.'/'.$receptor->$fileField);
+        $input = $request->except(self::FOTO);
+        foreach (self::FOTO as $field) {
+            if ($request->hasFile($field)) {
+                $baru = Unggahan::simpan($request->file($field), $field);
+                Unggahan::hapus($field, $receptor->$field);
+                $input[$field] = $baru;
             }
-
-            //update post with new image
-            // $post->update([
-            //     'image'     => $image->hashName(),
-            //     'title'     => $request->title,
-            //     'content'   => $request->content
-            // ]);
-            $receptor->fill($input);
-            $changes = $receptor->getDirty();
-            $hasil = $receptor->save();
-            // $receptor->update(Input::all());
-        } else {
-            //update post without file
-            $receptor->fill($input);
-            $changes = $receptor->getDirty();
-            $hasil = $receptor->save();
         }
+
+        $receptor->fill($input);
+        $hasil = $receptor->save();
         if($hasil){
             return back()->with(['success' => 'Data Berhasil Diubah!']);
         }
@@ -272,13 +241,14 @@ class RecipientController extends Controller
     public function destroy($idx)
     {
 
-        $rec = Recipient::where("slug", $idx)->first();
+        $rec = Recipient::where("slug", $idx)->firstOrFail();
+        $this->authorize('delete', $rec);
         $his = History::where("recipient", $rec->id)->get();
         foreach ($his as $hi) {
             $hi->delete();
         }
         $rec->delete();
-            // dd("deleting ".$rec->nama." and its histories");
+        logit('Hapus data Penerima. Records: |'.$rec->id.'|');
             // dd($rec);
         // return back()->with(['success' => 'Data Berhasil Dihapus!']);
 
@@ -290,6 +260,7 @@ class RecipientController extends Controller
     public function qr($slug)
     {
         $p = Recipient::where('slug', $slug)->firstOrFail();
+        $this->authorize('view', $p);
         $nama = $p->nama;
         $sejak = optional($p->get_latest_history()->first())->created_at;
 
@@ -329,7 +300,8 @@ class RecipientController extends Controller
     public function upStat(Request $request)
     {
         // dd($request);
-        $r= Recipient::where('slug', $request->slug)->first();
+        $r = Recipient::where('slug', $request->slug)->firstOrFail();
+        $this->authorize('ubahStatus', $r);
         $hist = new History();
         $hist->recipient = $r->id;
         if (in_array(Auth::user()->role_id,[1,5,3])) {
@@ -360,6 +332,7 @@ class RecipientController extends Controller
         if (!$recipient) {
             return response()->json(['error' => 'Recipient not found'], 404);
         }
+        $this->authorize('verifikasi', $recipient);
         $stat = $recipient->status_verif;
         if ($stat == 'Belum Diverifikasi'){
             $recipient->status_verif = 'Diverifikasi'; // Update the status_verif field

@@ -6,6 +6,7 @@ use App\Models\Menu;
 use App\Http\Requests\StoreMenuRequest;
 use App\Http\Requests\UpdateMenuRequest;
 use Illuminate\Http\Request;
+use App\Support\Unggahan;
 class MenuController extends Controller
 {
     /**
@@ -15,6 +16,7 @@ class MenuController extends Controller
      */
     public function index()
     {
+        $this->authorize('viewAny', Menu::class);
         $menu = Menu::with('pokmas')->get();
         return view('menus.index', compact('menu'));
     }
@@ -37,19 +39,11 @@ class MenuController extends Controller
      */
     public function store(StoreMenuRequest $request)
     {
-        $input = $request->all();
-        // dd($request->all());
-        $foto = $request->foto;
-        // $filenameWithExt = $foto->getClientOriginalName();
-            $filenameWithExt = "Menu_".$input['pokmas'];
+        $this->authorize('create', [Menu::class, $request->input('pokmas')]);
+        $request->validate(['foto' => 'required|'.Unggahan::ATURAN_FOTO]);
 
-                $filename = pathinfo($filenameWithExt, PATHINFO_FILENAME);
-                $extension = $foto->getClientOriginalExtension();
-                $filenameSimpan = $filename.'_'.$input["pokmas"].'.'.$extension;
-                $path = $foto->storeAs('public/menu', $filenameSimpan);
-                // array_fill($fileField,1,$path);
-                $input['foto'] = $filenameSimpan;
-                // dd($input);
+        $input = $request->except('foto');
+        $input['foto'] = Unggahan::simpan($request->file('foto'), 'menu');
         $save = Menu::create($input);
         if($save->id)
         {
@@ -70,6 +64,7 @@ class MenuController extends Controller
      */
     public function show(Menu $menu)
     {
+        $this->authorize('view', $menu);
         $menu = Menu::with('Pokmas')->find($menu->id);
         return response()->json($menu);
     }
@@ -82,6 +77,7 @@ class MenuController extends Controller
      */
     public function edit(Menu $menu)
     {
+        $this->authorize('update', $menu);
         $menu = Menu::with('Pokmas')->find($menu->id);
         return response()->json($menu);
     }
@@ -95,21 +91,18 @@ class MenuController extends Controller
      */
     public function update(UpdateMenuRequest $request, Menu $menu)
     {
-        $input = $request->all();
-        if ($request->hasFile('foto')) {
-            $val = $input['foto'];
-            $pokmas = str_replace(" ","",ucwords($menu->Pokmas->nama));
-            $filenameWithExt = "Menu_".$pokmas."_".date('d-m-Y');
-            $filename = pathinfo($filenameWithExt, PATHINFO_FILENAME);
-            $extension = $val->getClientOriginalExtension();
-            $filenameSimpan = $filename.'_'.$menu->id.'.'.$extension;
-            $path = $val->storeAs('public/menu', $filenameSimpan);
-            // dd($path);
-            $input['foto'] = $filenameSimpan;
-             unlink(public_path().'\storage\menu/'.$menu->foto);
+        $this->authorize('update', $menu);
+        $request->validate(['foto' => 'nullable|'.Unggahan::ATURAN_FOTO]);
+
+        $input = $request->except('foto');
+        // Ketua pokmas tidak boleh memindahkan menu ke pokmas lain.
+        if (! in_array((int) $request->user()->role_id, [1, 3], true)) {
+            unset($input['pokmas']);
         }
-        else{
-            $input['foto'] = $menu->foto;
+        if ($request->hasFile('foto')) {
+            $baru = Unggahan::simpan($request->file('foto'), 'menu');
+            Unggahan::hapus('menu', $menu->foto);
+            $input['foto'] = $baru;
         }
         $menu->update($input);
         $menu->save();
@@ -125,7 +118,8 @@ class MenuController extends Controller
      */
     public function destroy(Menu $menu)
     {
-        unlink(public_path().'\storage\menu/'.$menu->foto);
+        $this->authorize('delete', $menu);
+        Unggahan::hapus('menu', $menu->foto);
         $menu->delete();
         return response()->json([
             'success' => 'Record deleted successfully!'

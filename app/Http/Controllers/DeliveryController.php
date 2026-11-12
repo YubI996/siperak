@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Delivery as D;
 use App\Http\Requests\StoreDeliveryRequest;
 use App\Http\Requests\UpdateDeliveryRequest;
-use Illuminate\Support\Facades\Storage;
+use App\Policies\DeliveryPolicy;
+use App\Support\Peran;
+use App\Support\Unggahan;
+use Illuminate\Support\Facades\Auth;
 
 class DeliveryController extends Controller
 {
@@ -16,7 +19,8 @@ class DeliveryController extends Controller
      */
     public function index()
     {
-        $Dvs = D::with('Penerima', 'Pengantar', 'Menus.Pokmas')->get();
+        $this->authorize('viewAny', D::class);
+        $Dvs = DeliveryPolicy::batasi(D::query(), Auth::user())->with('Penerima', 'Pengantar', 'Menus.Pokmas')->get();
         return view('deliveries.index', compact(['Dvs']));
     }
 
@@ -38,21 +42,12 @@ class DeliveryController extends Controller
      */
     public function store(StoreDeliveryRequest $request)
     {
-        // dd($request);
-        $input = $request->all();
-        $dok = $request->file();
-        if (count($dok) > 0){
-            foreach ($dok as  $val) {
-                $filenameWithExt = $val->getClientOriginalName();
-                $filenameWithExt = str_replace('-', '_', $filenameWithExt);
-                $filename = pathinfo($filenameWithExt, PATHINFO_FILENAME);
-                $extension = $val->getClientOriginalExtension();
-                $filenameSimpan = $filename.'_'.$input["menu"].$input["penerima"].'.'.$extension;
-                $path = $val->storeAs('public/dok_deliv', $filenameSimpan);
-                // array_fill($fileField,1,$path);
-                $input["dok"] = $filenameSimpan;
-                // dd($input);
-            }
+        $this->authorize('create', [D::class, $request->input('menu'), $request->input('penerima')]);
+        $request->validate(['dok' => 'nullable|'.Unggahan::ATURAN_FOTO]);
+
+        $input = $request->except('dok');
+        if ($request->hasFile('dok')) {
+            $input['dok'] = Unggahan::simpan($request->file('dok'), 'dok_deliv');
         }
         $delivery = D::create($input);
         $pengiriman = $delivery->save();
@@ -74,6 +69,7 @@ class DeliveryController extends Controller
      */
     public function show(D $delivery)
     {
+        $this->authorize('view', $delivery);
         $delivery = D::where('id', $delivery->id)->with('Penerima', 'Pengantar', 'Menus.Pokmas.Rts.Kelurahan.Kecamatan')->get();
         return response()->json($delivery);
     }
@@ -86,6 +82,7 @@ class DeliveryController extends Controller
      */
     public function edit(D $delivery)
     {
+        $this->authorize('update', $delivery);
 
         // $data['penerima'] = D::find(->with('Histories','Rts.Kelurahan.Kecamatan')->first();
         $delivery = D::where('id', $delivery->id)->with('Penerima','Pengantar', 'Menus.Pokmas.Rts.Kelurahan.Kecamatan')->get();
@@ -101,36 +98,23 @@ class DeliveryController extends Controller
      */
     public function update(UpdateDeliveryRequest $request, D $delivery)
     {
-        $input = $request->all();
-        //check if image is uploaded
-        // dd($input);
-        $files = $request->file();
-        $wkt = now()->timestamp;
-        if (count($files) > 0) {
+        $this->authorize('update', $delivery);
+        $request->validate(['dok' => 'nullable|'.Unggahan::ATURAN_FOTO]);
 
-            //upload new files
-            foreach ($files as $fileField => $val) {
-            $filenameWithExt = $val->getClientOriginalName();
-            $filename = pathinfo($filenameWithExt, PATHINFO_FILENAME);
-            $extension = $val->getClientOriginalExtension();
-            $filenameSimpan = $filename.'_'.$wkt.'.'.$extension;
-            $path = $val->storeAs('public/dok_deliv/', $filenameSimpan);
-            $input[$fileField] = $filenameSimpan;
-
-            //delete old image
-            Storage::delete('public/dok_deliv/'.$delivery->$fileField);
-            }
-        $delivery->fill($input);
-            $changes = $delivery->getDirty();
-            $hasil = $delivery->save();
-            // $delivery->update(Input::all());
-        } else {
-            //update post without file
-            $delivery->fill($input);
-            $changes = $delivery->getDirty();
-            $hasil = $delivery->save();
+        // Selain admin, penerima dan menu tidak boleh dipindah (bisa keluar dari wilayah/pokmasnya).
+        $admin = in_array((int) Auth::user()->role_id, [Peran::SUPER_ADMIN, Peran::ADMIN_DINSOS], true);
+        $input = $request->except($admin ? ['dok'] : ['dok', 'penerima', 'menu']);
+        if ((int) Auth::user()->role_id === Peran::JURU_ANTAR) {
+            $input['pengantar'] = Auth::id();
         }
-        $Dvs = D::with('Penerima', 'Pengantar', 'Menus.Pokmas')->get();
+        if ($request->hasFile('dok')) {
+            $baru = Unggahan::simpan($request->file('dok'), 'dok_deliv');
+            Unggahan::hapus('dok_deliv', $delivery->dok);
+            $input['dok'] = $baru;
+        }
+        $delivery->fill($input);
+        $hasil = $delivery->save();
+        $Dvs = DeliveryPolicy::batasi(D::query(), Auth::user())->with('Penerima', 'Pengantar', 'Menus.Pokmas')->get();
         if($hasil){
             return view('deliveries.index', compact(['Dvs']))->with(['success' => 'Pengantaran berhasil dicatat!']);
         }
@@ -147,6 +131,7 @@ class DeliveryController extends Controller
      */
     public function destroy(D $delivery)
     {
+        $this->authorize('delete', $delivery);
         $del = $delivery->delete();
         if ($del) {
             logit('Hapus data pengiriman. Records: |'.$delivery->id.'|');//fungsi ada di Helpers

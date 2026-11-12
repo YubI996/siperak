@@ -3,92 +3,51 @@
 namespace App\Policies;
 
 use App\Models\Menu;
+use App\Models\Pokmas;
 use App\Models\User;
-use Illuminate\Auth\Access\HandlesAuthorization;
+use App\Support\Peran;
 
+/**
+ * Menu dikelola admin (1, 3) dan ketua pokmas (7) untuk pokmasnya sendiri.
+ */
 class MenuPolicy
 {
-    use HandlesAuthorization;
-
-    /**
-     * Determine whether the user can view any models.
-     *
-     * @param  \App\Models\User  $user
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function viewAny(User $user)
+    public function viewAny(User $user): bool
     {
-        //
+        return (int) $user->role_id !== Peran::JURU_ANTAR;
     }
 
-    /**
-     * Determine whether the user can view the model.
-     *
-     * @param  \App\Models\User  $user
-     * @param  \App\Models\Menu  $menu
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function view(User $user, Menu $menu)
+    public function view(User $user, Menu $menu): bool
     {
-        //
+        return $this->viewAny($user);
     }
 
-    /**
-     * Determine whether the user can create models.
-     *
-     * @param  \App\Models\User  $user
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function create(User $user)
+    /** @param  int|string|null  $pokmasId  pokmas pemilik menu baru */
+    public function create(User $user, $pokmasId = null): bool
     {
-        //
+        return $this->isAdmin($user)
+            || ((int) $user->role_id === Peran::POKMAS && $this->ketuaDari($user, $pokmasId));
     }
 
-    /**
-     * Determine whether the user can update the model.
-     *
-     * @param  \App\Models\User  $user
-     * @param  \App\Models\Menu  $menu
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function update(User $user, Menu $menu)
+    public function update(User $user, Menu $menu): bool
     {
-        //
+        return $this->isAdmin($user)
+            || ((int) $user->role_id === Peran::POKMAS && $this->ketuaDari($user, $menu->pokmas));
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     *
-     * @param  \App\Models\User  $user
-     * @param  \App\Models\Menu  $menu
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function delete(User $user, Menu $menu)
+    public function delete(User $user, Menu $menu): bool
     {
-        //
+        return $this->update($user, $menu);
     }
 
-    /**
-     * Determine whether the user can restore the model.
-     *
-     * @param  \App\Models\User  $user
-     * @param  \App\Models\Menu  $menu
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function restore(User $user, Menu $menu)
+    private function isAdmin(User $user): bool
     {
-        //
+        return in_array((int) $user->role_id, [Peran::SUPER_ADMIN, Peran::ADMIN_DINSOS], true);
     }
 
-    /**
-     * Determine whether the user can permanently delete the model.
-     *
-     * @param  \App\Models\User  $user
-     * @param  \App\Models\Menu  $menu
-     * @return \Illuminate\Auth\Access\Response|bool
-     */
-    public function forceDelete(User $user, Menu $menu)
+    private function ketuaDari(User $user, $pokmasId): bool
     {
-        //
+        return $pokmasId !== null
+            && Pokmas::whereKey($pokmasId)->where('ketua', $user->id)->exists();
     }
 }

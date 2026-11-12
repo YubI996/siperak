@@ -2,7 +2,12 @@
 
 namespace App\Providers;
 
-// use Illuminate\Support\Facades\Gate;
+use App\Models\Delivery;
+use App\Models\Menu;
+use App\Models\Recipient;
+use App\Policies\DeliveryPolicy;
+use App\Policies\MenuPolicy;
+use App\Policies\RecipientPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 
 class AuthServiceProvider extends ServiceProvider
@@ -13,7 +18,9 @@ class AuthServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     protected $policies = [
-        // 'App\Models\Model' => 'App\Policies\ModelPolicy',
+        Recipient::class => RecipientPolicy::class,
+        Delivery::class => DeliveryPolicy::class,
+        Menu::class => MenuPolicy::class,
     ];
 
     /**
@@ -24,7 +31,5 @@ class AuthServiceProvider extends ServiceProvider
     public function boot()
     {
         $this->registerPolicies();
-
-        //
     }
 }

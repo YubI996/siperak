@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Database warning — read before running anything that touches the DB
 
-`.env` points at a **remote server database**, not local MySQL. `phpunit.xml` does not override the connection (the sqlite lines are commented out), so tests use that same remote DB too. Do **not** run `migrate`, `migrate:fresh`, `db:seed`, or any test that uses `RefreshDatabase` without first pointing the app at a local database and confirming with the user. This also means the two-account worktree setup in `D:\apps\laragon\CLAUDE.md` must stop and ask the user before creating a `_b` database.
+`.env` points at a **remote server database**, not local MySQL. Do **not** run `migrate`, `migrate:fresh` or `db:seed` without first pointing the app at a local database and confirming with the user. `phpunit.xml` forces `DB_CONNECTION=sqlite` / `DB_DATABASE=:memory:` with `force="true"`, so `php artisan test` (which uses `RefreshDatabase`) never touches that DB — keep it that way, and run `php artisan config:clear` first so a cached config can't override it. This also means the two-account worktree setup in `D:\apps\laragon\CLAUDE.md` must stop and ask the user before creating a `_b` database.
 
 ## Commands
 
@@ -28,7 +28,7 @@ Laravel 9 under Laragon's active PHP 8.4 prints `Deprecated` notices before head
 
 Both `auto.arasih.test.conf` and `auto.arasih.bontangkota.go.id.conf` set `DocumentRoot` to `public/`. The second one maps the production hostname to this local copy.
 
-The test suite is only the Breeze/stock scaffolding (`tests/Feature/Auth`, `ExampleTest`); there are no tests for the domain code. `ExampleTest` expects `/` to return 200, but `/` redirects to the auth-protected dashboard.
+Tests: Breeze auth tests, plus `tests/Feature/Security` (registration closed, removed/locked routes, uploads) and `tests/Feature/Access/PolicyMatrixTest` (who may do what per role and area). `tests/Concerns/BuatData` builds two kecamatan/kelurahan/RT areas (A, B) and users per role. The migration schema differs from what the code writes in places (e.g. `histories.status_trima` has no `Diajukan`, yet `RecipientController@store` writes it), so a test can fail on the schema rather than the code.
 
 ## Architecture
 
@@ -43,10 +43,11 @@ The test suite is only the Breeze/stock scaffolding (`tests/Feature/Auth`, `Exam
 
 ### Roles
 
-Roles are integer `users.role_id` values seeded by `RoleSeeder`: 1 admin_super, 2 walikota, 3 admin1, 4 admin2, 5 kecamatan, 6 kelurahan, 7 pokmas, 8 juru_antar (courier). Authorization is ad hoc:
+Roles are integer `users.role_id` values seeded by `RoleSeeder`: 1 admin_super, 2 walikota, 3 admin1, 4 admin2, 5 kecamatan, 6 kelurahan, 7 pokmas, 8 juru_antar (courier). Constants are in `App\Support\Peran`. There is no public registration: accounts are created by the super admin (role 1) through `users` (`UserController`, route `role:1`). Authorization has three layers — when changing who can do what, check all of them:
 
-- Route middleware `role:1,3,4` (`RoleMiddleware`, takes a list of allowed ids) guards some resources in `routes/web.php`.
-- Many controllers and the sidebar (`resources/views/vendor/admin/layouts/partials/leftsidebar.blade.php`) also branch on `Auth::user()->role_id` inline. When changing who can do what, check all three places.
+- Route middleware `role:…` (`RoleMiddleware`) as a coarse fence per module in `routes/web.php` (users 1; documents 1,3; pokmases/anggotas 1,3,4; histories 1,3; scan 1,8).
+- Policies (`app/Policies/RecipientPolicy`, `DeliveryPolicy`, `MenuPolicy`, registered in `AuthServiceProvider`) via `$this->authorize()` in every controller action. Kecamatan (5) and kelurahan (6) are limited to recipients in their area (`App\Support\Wilayah`, derived from the user's `rt_id`); pokmas (7) to menus/deliveries of the pokmas they lead (`pokmases.ketua`); couriers (8) to their own deliveries. `DeliveryPolicy::batasi()` applies the same rule to list queries.
+- The sidebar (`resources/views/vendor/admin/layouts/partials/leftsidebar.blade.php`) and `recipients/index.blade.php` hide buttons by `role_id`; that is cosmetic only.
 - `qr` middleware (`QRMiddleware`): scanning a recipient QR (`penerima/{slug}`) lets a courier (role 8) record a delivery; anyone else is redirected to the recipient's public profile.
 
 ### Global helpers
@@ -55,6 +56,7 @@ Roles are integer `users.role_id` values seeded by `RoleSeeder`: 1 admin_super, 
 
 ### Uploaded files, QR codes and security headers
 
+- Store uploads only through `App\Support\Unggahan::simpan($file, $folder)` (random UUID name, extension guessed from content) and validate photos with `Unggahan::ATURAN_FOTO` (jpg/jpeg/png/webp — no SVG). `StorageController` serves only JPEG/PNG/WebP/GIF/PDF inline; everything else (old SVGs included) is forced to download, and non-PDF files get `Content-Security-Policy: sandbox`.
 - Uploads live on the `public` disk (`storage/app/public`: `foto_ktp`, `foto_kk`, `foto_rumah`, `foto_penerima`, `documents`, `dok_deliv`, `menu`, …) — much of it personal data. `public/.htaccess` forces every `/storage/*` request through Laravel (`StorageController`, route `storage.show`), which requires a logged-in user or a valid signed URL; only `storage/logo/` is public. Existing `asset('storage/...')` URLs keep working. For a link that must open without login use `berkas_url($path, $minutes)` (temporary signed URL). Server-side code (DomPDF, image merging) must read files by disk path or embed them as data URIs — fetching `asset('storage/...')` over HTTP now hits the login redirect.
 - `QrCode::format('png')` (simple-qrcode) needs the imagick extension, which isn't installed. Use `qr_png()` from `app/Helpers.php` (GD-based, supports a centre logo). Recipient QR codes encode `route('recipients.scan', $slug)` (`/penerima/{slug}`).
 - `App\Http\Middleware\SecurityHeaders` (global) sets HSTS (HTTPS only), CSP, Referrer-Policy, X-Frame-Options, Permissions-Policy. The CSP lists the CDN hosts the views use — add a host there when adding a new CDN library. `CSP_REPORT_ONLY=true` switches it to report-only.
@@ -69,7 +71,7 @@ Roles are integer `users.role_id` values seeded by `RoleSeeder`: 1 admin_super, 
 
 ### Routes
 
-`routes/web.php` mixes production routes (inside the `auth` group) with unauthenticated development/template routes (`/map`, `/form`, `/scan`, `/table`, `/calendar`, `/dash`, `/form2`, `qrcode`). The JSON `fetch-*`/`api/*` endpoints are also outside the `auth` group. Don't treat the unauthenticated ones as intentional public API without asking.
+Everything except `/`, the auth routes and `storage/{path}` is inside the `auth` group, including the JSON endpoints (`fetch-*`, `api/*`). The old development/template routes (`/map`, `/form`, `/table`, `/calendar`, `/dash`, `/form2`) were removed; their views (and the Breeze `layouts/navigation.blade.php` that links to them) still exist but are unrouted. Don't add routes outside `auth` without asking.
 
 ## Branches
 
