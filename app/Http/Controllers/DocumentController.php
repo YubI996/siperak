@@ -179,7 +179,7 @@ class DocumentController extends Controller
             return response()->json([
                 'success' => 'Record deleted successfully!'
             ]);
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Error deleting document!'
@@ -239,7 +239,7 @@ class DocumentController extends Controller
         try {
             // Download the file
             return Storage::disk('public')->download($filePath, basename($filePath));
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             return redirect()->back()->with(['error' => 'Error downloading file!']);
         }
     }
@@ -265,11 +265,14 @@ class DocumentController extends Controller
         if (!Storage::disk('public')->exists($filePath)) {
             return redirect()->back()->with('error', 'File not found!');
         }
-        // dd(url(Storage::url($filePath)));
 
         try {
-            return redirect()->to(url(Storage::url($filePath)));
-        } catch (Exception $e) {
+            // Kirim langsung lewat controller (rute ini di dalam grup auth),
+            // jangan redirect ke URL /storage publik.
+            return Storage::disk('public')->response($filePath, basename($filePath), [
+                'Cache-Control' => 'private, no-store',
+            ]);
+        } catch (\Throwable $e) {
             return redirect()->back()->with('error', 'Error viewing file!');
         }
         

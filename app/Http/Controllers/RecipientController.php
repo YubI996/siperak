@@ -107,7 +107,8 @@ class RecipientController extends Controller
             $recipient->slug = $input["slug"];
             $penerima = $recipient->save();
         } catch (\Exception $e) {
-            return back()->with('warning', __($e->errorInfo[2]));
+            report($e);
+            return back()->withInput()->with('warning', 'Data penerima gagal disimpan. Periksa kembali isian (mis. NIK atau data lain yang sudah terdaftar) lalu coba lagi.');
         }
 
         // dd($recipient);
@@ -288,23 +289,23 @@ class RecipientController extends Controller
 
     public function qr($slug)
     {
-        $p = Recipient::with('Histories')->where('slug', $slug)->get();
-        $p = $p->first();
+        $p = Recipient::where('slug', $slug)->firstOrFail();
         $nama = $p->nama;
-        $sejak = $p->get_latest_history()->first()->created_at;
-        $image = \QrCode::format('png')
-                    ->merge(asset('storage/logo/logo-bontang.png'), 0.3, true)
-                    ->size(200)->errorCorrection('H')
-                    ->generate(url('/penerima/'.$slug));
-                    // ->generate(url('/penerima/qr/'.$slug));
-        $data = 'kierkode/qr--' . $slug . '.png';
-        Storage::disk('public')->put($data, $image);
-        // view()->share('data', $data);
-        $pdf = PDF::loadView('qrcode', compact(['data', 'nama', 'sejak']));
+        $sejak = optional($p->get_latest_history()->first())->created_at;
+
+        // simple-qrcode format('png') butuh imagick; qr_png() (app/Helpers.php) cukup GD.
+        // Logo dibaca dari disk, bukan lewat asset() URL, karena /storage kini wajib login.
+        $image = qr_png(
+            route('recipients.scan', $slug),
+            400,
+            Storage::disk('public')->path('logo/logo-bontang.png')
+        );
+
+        // Ditanam sebagai data URI agar DomPDF tidak perlu mengambil gambar lewat HTTP.
+        $qr = 'data:image/png;base64,'.base64_encode($image);
+        $pdf = PDF::loadView('qrcode', compact(['qr', 'nama', 'sejak']));
+
         return $pdf->stream('kodeqr.pdf');
-        // dd($hasil);
-        // return response()
-        //         ->view('qrcode');
     }
 
     public function get_penerima()

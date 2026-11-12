@@ -13,11 +13,7 @@
             <p style="color: rgba(75,85,99,1);">Menerima Sejak : {{$sejak}}</p>
         </div>
 
-        <div style="text-align: center;"><img style="width: 14rem" src="{{asset('storage/'.$data)}}"></div>
-        {{-- <div class="aligncenter" style="display: flex;justify-content: center;">
-            <img style="width: 14rem" src="{{asset('storage/logo/logo-bontang.png')}}" alt="">
-            {{-- <img src="{{asset('storage/'.$data)}}" alt="">--}
-        </div> --}}
+        <div style="text-align: center;"><img style="width: 14rem" src="{{ $qr }}" alt="Kode QR {{ $nama }}"></div>
     </div>
 </body>
 </html>

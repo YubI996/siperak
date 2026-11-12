@@ -44,6 +44,12 @@ return [
     'debug' => (bool) env('APP_DEBUG', false),
 
     /*
+    | Kirim CSP sebagai Content-Security-Policy-Report-Only (hanya melapor ke
+    | konsol browser, tidak memblokir). Lihat App\Http\Middleware\SecurityHeaders.
+    */
+    'csp_report_only' => (bool) env('CSP_REPORT_ONLY', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------

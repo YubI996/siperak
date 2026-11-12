@@ -198,8 +198,94 @@
         return P::where('status_trima', 'Menerima')->get()->groupBy('Rts.Kelurahan')->count();
     }
 
-    function QrIt($data)
+    // QR (SVG) yang mengarah ke rute pemindaian penerima (recipients.scan).
+    function QrIt($slug)
     {
-        return QrCode::size(300)->errorCorrection('H')->generate(url('/penerima/qr/'+$data));
+        return QrCode::size(300)->errorCorrection('H')->generate(route('recipients.scan', $slug));
+    }
+
+    /**
+     * Buat QR code PNG dengan GD, opsional dengan logo di tengah.
+     *
+     * Pengganti QrCode::format('png') dari simple-qrcode, yang mewajibkan
+     * ekstensi imagick (tidak terpasang di server ini).
+     *
+     * @param string      $text      isi QR
+     * @param int         $size      lebar/tinggi gambar dalam piksel
+     * @param string|null $logoPath  path file lokal logo (bukan URL)
+     * @param float       $logoRatio lebar logo relatif terhadap QR; jaga <= 0.3 agar tetap terbaca (koreksi galat H)
+     * @return string biner PNG
+     */
+    function qr_png(string $text, int $size = 300, ?string $logoPath = null, float $logoRatio = 0.3): string
+    {
+        $matrix = \BaconQrCode\Encoder\Encoder::encode(
+            $text,
+            \BaconQrCode\Common\ErrorCorrectionLevel::H(),
+            'UTF-8'
+        )->getMatrix();
+
+        $quiet = 4; // zona sepi standar, dalam modul
+        $modules = $matrix->getWidth() + 2 * $quiet;
+        $scale = max(1, intdiv($size, $modules));
+        $px = $modules * $scale;
+
+        $img = imagecreatetruecolor($px, $px);
+        $white = imagecolorallocate($img, 255, 255, 255);
+        $black = imagecolorallocate($img, 0, 0, 0);
+        imagefill($img, 0, 0, $white);
+
+        for ($y = 0; $y < $matrix->getHeight(); $y++) {
+            for ($x = 0; $x < $matrix->getWidth(); $x++) {
+                if ($matrix->get($x, $y) === 1) {
+                    $x0 = ($x + $quiet) * $scale;
+                    $y0 = ($y + $quiet) * $scale;
+                    imagefilledrectangle($img, $x0, $y0, $x0 + $scale - 1, $y0 + $scale - 1, $black);
+                }
+            }
+        }
+
+        if ($px !== $size) {
+            $resized = imagecreatetruecolor($size, $size);
+            imagecopyresized($resized, $img, 0, 0, 0, 0, $size, $size, $px, $px);
+            imagedestroy($img);
+            $img = $resized;
+        }
+
+        if ($logoPath !== null && is_file($logoPath)) {
+            $logo = @imagecreatefromstring(file_get_contents($logoPath));
+            if ($logo !== false) {
+                $lw = imagesx($logo);
+                $lh = imagesy($logo);
+                $tw = (int) round($size * $logoRatio);
+                $th = (int) round($tw * $lh / max(1, $lw));
+                imagealphablending($img, true);
+                imagecopyresampled($img, $logo, intdiv($size - $tw, 2), intdiv($size - $th, 2), 0, 0, $tw, $th, $lw, $lh);
+                imagedestroy($logo);
+            }
+        }
+
+        ob_start();
+        imagepng($img);
+        imagedestroy($img);
+
+        return ob_get_clean();
+    }
+
+    /**
+     * URL bertanda tangan (signed) dan berbatas waktu untuk berkas di storage/app/public.
+     *
+     * Rute /storage mewajibkan login; pakai ini bila berkas perlu dibuka oleh
+     * pihak yang tidak login, misalnya tautan yang dibagikan.
+     *
+     * @param string $path    path relatif terhadap storage/app/public, mis. "documents/sk.pdf"
+     * @param int    $minutes masa berlaku tautan
+     */
+    function berkas_url(string $path, int $minutes = 30): string
+    {
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'storage.show',
+            now()->addMinutes($minutes),
+            ['path' => ltrim(str_replace('\\', '/', $path), '/')]
+        );
     }
 ?>

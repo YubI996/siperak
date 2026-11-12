@@ -153,7 +153,8 @@ class PokmasController extends Controller
             $pokmas = Pokmas::all()->pluck('nama','id');
             return response()->json($pokmas);
         } catch (\Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 500);
+            report($e);
+            return response()->json(['error' => 'Data PokMas gagal dimuat.'], 500);
         }
     }
 }

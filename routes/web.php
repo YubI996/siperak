@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\QrGenerator;
+use App\Http\Controllers\StorageController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\RecipientController;
 use App\Http\Controllers\PokmasController;
@@ -57,7 +57,6 @@ Route::get('/home', function () {
     return view('aplikasi.dashboard2');
 })->middleware(['auth'])->name('home2');
 
-Route::get('qrcode',[QrGenerator::class, 'index'])->name('qrcode');
 
 Route::get('table', function(){
     return view('table', [
@@ -78,9 +77,10 @@ Route::get('/form2', function () {
 })->name('form2');
 
 Route::get('api/pokmas', [PokmasController::class, 'fetchPokmas'])->name('api.pokmas');
-Route::get('api/documents', [DocumentController::class, 'fetchDocuments'])->name('api.documents');
-Route::get('/documents/download/{nomor_tanggal}', [DocumentController::class, 'download'])->name('documents.download');
-Route::get('/documents/view/{nomor_tanggal}', [DocumentController::class, 'view'])->name('documents.view');
+
+// Berkas di storage/app/public (foto KTP/KK, dokumen, kartu QR). Diarahkan ke sini
+// oleh public/.htaccess; controller mewajibkan login atau signed URL.
+Route::get('storage/{path}', [StorageController::class, 'show'])->where('path', '.*')->name('storage.show');
 
 Route::get('fetch-penerima', [RecipientController::class, 'get_penerima']);
 Route::get('fetch-menu', [MenuController::class, 'get_menu']);
@@ -95,6 +95,9 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('menus', MenuController::class);
     Route::resource('kecamatan', KecamatanController::class);
     Route::resource('histories', HistoryController::class);
+    Route::get('api/documents', [DocumentController::class, 'fetchDocuments'])->name('api.documents');
+    Route::get('documents/download/{nomor_tanggal}', [DocumentController::class, 'download'])->name('documents.download');
+    Route::get('documents/view/{nomor_tanggal}', [DocumentController::class, 'view'])->name('documents.view');
     Route::resource('documents', DocumentController::class);
     Route::resource('anggotas', AnggotaController::class);
     Route::get('penerima/{slug}', [DeliveryController::class, 'catat'])->name('recipients.scan')->middleware('qr');

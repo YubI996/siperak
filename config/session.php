@@ -168,7 +168,9 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // Default true: cookie sesi, XSRF-TOKEN, dan remember-me hanya dikirim lewat HTTPS.
+    // Set SESSION_SECURE_COOKIE=false hanya untuk `php artisan serve` (HTTP) di lokal.
+    'secure' => env('SESSION_SECURE_COOKIE', true),
 
     /*
     |--------------------------------------------------------------------------

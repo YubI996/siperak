@@ -718,11 +718,6 @@
                 });
             });
 
-            $(".qr-datas").click(function(){
-                var idx =  $(this).attr("idx");
-                console.log(idx);
-                $('#qr-penerima').text(`{{ QrCode::color(22, 84, 193)->size(300)->style('round')->eye('circle')->eyeColor(0, 22, 84, 193, 56, 163, 7)->eyeColor(1, 22, 84, 193, 56, 163, 7)->eyeColor(2, 22, 84, 193, 56, 163, 7)->errorCorrection('H')->generate(url('/penerima/qr/`+idx+`'))}}`);
-            });
             $(".view-data").click(function(){
                     var userURL = $(this).attr('url');
                     $.get(userURL, function (data) {
