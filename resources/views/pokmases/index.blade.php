@@ -211,28 +211,27 @@
             $(".confirm-hapus").click(function(){
                 var url_hapus = $(this).attr("url");
                 var idx =  $(this).attr("idx");
-                // console.log(url_hapus);
+                // Muat ulang setelah request selesai, bukan sebelum (dulu reload memotong request hapus).
                 $.ajax({
-                    type: "delete",
-                    // headers: {
-                    //     'X-CSRF-TOKEN': '{{csrf_token()}}'
-                    // },
+                    type: "DELETE",
                     url: url_hapus,
                     dataType: "json",
+                    headers: {
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
                     data: {
-                        // _method: 'delete',
-                        idx: idx,
-                        _token: '{{csrf_token()}}'
+                        idx: idx
                     },
                     success: function (response) {
-                        location.reload();
                         sessionStorage.setItem("success", "Data berhasil dihapus!");
                     },
-                    error: function(response) {
-                        console.log('gigil');
+                    error: function (response) {
+                        sessionStorage.setItem("warning", "Data PokMas gagal dihapus!");
+                    },
+                    complete: function () {
+                        location.reload();
                     }
                 });
-                location.reload();
             });
             $("#tambah-button").click(function(){
 

@@ -3,8 +3,11 @@
 namespace Tests\Feature\Access;
 
 use App\Models\Delivery;
+use App\Models\Pokmas;
 use App\Models\Recipient;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\BuatData;
 use Tests\TestCase;
 
@@ -206,6 +209,36 @@ class PolicyMatrixTest extends TestCase
         $this->actingAs($kel)->get('/recipients')->assertOk()->assertDontSee('Pengguna');
         $this->actingAs($this->userRole(7))->get('/menus')->assertOk();
         $this->actingAs($this->userRole(5))->get('/deliveries')->assertOk();
+        $this->actingAs($this->userRole(1))->get('/home')->assertOk()->assertSee('Jumlah Penerima diajukan');
+    }
+
+    /** fetch-menu: kecamatan melihat menu sekecamatan, kelurahan hanya sekelurahan, admin semua, ketua pokmas miliknya. */
+    public function test_fetch_menu_scoped_by_area()
+    {
+        // RT kedua di kelurahan lain tetapi masih Kec A.
+        $kecA = DB::table('kelurahans')->where('nama_kel', 'Kel A')->value('kecamatan_id');
+        $kelA2 = DB::table('kelurahans')->insertGetId(['nama_kel' => 'Kel A2', 'kecamatan_id' => $kecA]);
+        $rtA2 = DB::table('rts')->insertGetId(['nama_rt' => 'RT A2', 'kelurahan_id' => $kelA2]);
+
+        $mA = $this->menuUntuk($this->userRole(7, $this->rtA));
+        $mA2 = $this->menuUntuk($this->userRole(7, $rtA2));
+        $mB = $this->menuUntuk($this->userRole(7, $this->rtB));
+        $ids = fn ($res) => collect($res->assertOk()->json())->pluck('id')->sort()->values()->all();
+
+        $this->assertSame([$mA->id, $mA2->id], $ids($this->actingAs($this->userRole(5, $this->rtA))->get('/fetch-menu')));
+        $this->assertSame([$mA->id], $ids($this->actingAs($this->userRole(6, $this->rtA))->get('/fetch-menu')));
+        $this->assertSame([$mA->id, $mA2->id, $mB->id], $ids($this->actingAs($this->userRole(1))->get('/fetch-menu')));
+        $ketuaB = User::find(Pokmas::find($mB->pokmas)->ketua);
+        $this->assertSame([$mB->id], $ids($this->actingAs($ketuaB)->get('/fetch-menu')));
+    }
+
+    /** Hapus pokmas dari tabel lewat AJAX: balas JSON (bukan redirect) agar halaman bisa dimuat ulang. */
+    public function test_ajax_delete_pokmas_returns_json()
+    {
+        $pokmas = Pokmas::create(['nama' => 'Pokmas hapus', 'alamat' => 'Jl. Uji', 'rt_id' => $this->rtA, 'ketua' => $this->userRole(7)->id]);
+
+        $this->actingAs($this->userRole(1))->deleteJson("/pokmases/{$pokmas->id}")->assertOk()->assertJson(['success' => true]);
+        $this->assertDatabaseMissing('pokmases', ['id' => $pokmas->id]);
     }
 
     public function test_courier_cannot_open_menus()

@@ -33,7 +33,7 @@
                     <div class="d-flex flex-wrap">
                         <div class="widget-data">
                             <div class="font-14 text-secondary weight-500">Jumlah Penerima diajukan</div>
-                            <!-- <div class="weight-700 font-24 text-dark">{{get_pengajuan_count()}} Orang</div> -->
+                            <div class="weight-700 font-24 text-dark">{{get_pengajuan_count()}} Orang</div>
                         </div>
                         <div class="widget-icon">
                             <div class="icon" data-color="#f403fc">
@@ -131,7 +131,7 @@
             </div>
         </div>
         <div class="row pb-10">
-            <!-- <div class="col-md-12 mb-20">
+            {{-- <div class="col-md-12 mb-20">
                 <div class="card-box height-100-p pd-20">
                     <div class="d-flex flex-wrap justify-content-between align-items-center pb-0 pb-md-3">
                         <div class="h5 mb-md-0">Aktivitas Penerimaan</div>
@@ -146,7 +146,7 @@
                     </div>
                     <div id="aktivitas"></div>
                 </div>
-            </div> -->
+            </div> --}}
             {{-- <div class="col-md-4 mb-20">
                 <div class="card-box min-height-200px pd-20 mb-20" data-bgcolor="#455a64">
                     <div class="d-flex justify-content-between pb-20 text-white">

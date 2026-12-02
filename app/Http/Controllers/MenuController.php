@@ -6,7 +6,9 @@ use App\Models\Menu;
 use App\Http\Requests\StoreMenuRequest;
 use App\Http\Requests\UpdateMenuRequest;
 use Illuminate\Http\Request;
+use App\Support\Peran;
 use App\Support\Unggahan;
+use App\Support\Wilayah;
 class MenuController extends Controller
 {
     /**
@@ -128,22 +130,23 @@ class MenuController extends Controller
 
     public function get_menu()
     {
-        // $menus = Menu::whereHas('Pokmas', function($q)
-        // {
-        //     $q->whereHas('Rts', function($qr)
-        //     {
-        //         $qr->whereHas('Kelurahan', function($qrs)
-        //         {
-        //             // $qrs->where('nama_kel', "Belimbing");
-        //             $qrs->where('nama_kel', \Auth::user()->Rts->Kelurahan->nama_kel);
-        //         });
-        //     });
-        // })->latest('created_at')->get();
-        $menus = Menu::whereHas('Pokmas.Rts.Kelurahan', function($query)
-        {
-            $query->where('nama_kel', \Auth::user()->Rts->Kelurahan->nama_kel);
-        })->with('Pokmas')->latest('created_at')->get();
-        // dd($menus);
+        // Kecamatan: menu sekecamatan (perilaku produksi). Ketua pokmas: menu pokmasnya.
+        // Admin/walikota: semua. Kelurahan dan peran lain: menu sekelurahan.
+        $user = \Auth::user();
+        $role = (int) $user->role_id;
+        $query = Menu::with('Pokmas')->latest('created_at');
+
+        if ($role === Peran::KECAMATAN) {
+            $kecId = Wilayah::kecamatanId($user);
+            $query->whereHas('Pokmas.Rts.Kelurahan', fn ($q) => $q->where('kecamatan_id', $kecId));
+        } elseif ($role === Peran::POKMAS) {
+            $query->whereHas('Pokmas', fn ($q) => $q->where('ketua', $user->id));
+        } elseif (! in_array($role, [Peran::SUPER_ADMIN, Peran::WALIKOTA, Peran::ADMIN_DINSOS, Peran::ADMIN_DINKES], true)) {
+            $kelId = Wilayah::kelurahanId($user);
+            $query->whereHas('Pokmas.Rts', fn ($q) => $q->where('kelurahan_id', $kelId));
+        }
+
+        $menus = $query->get();
 
         if (empty($menus)) {
             return response()->json([

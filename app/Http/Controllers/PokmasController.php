@@ -126,25 +126,18 @@ class PokmasController extends Controller
      */
     public function destroy($idx)
     {
-        $pokmas = Pokmas::find($idx);
-        $del = $pokmas->delete();
-            // dd("deleting ".$pok->nama." and its histories");
-            // dd($pok);
-        // return back()->with(['success' => 'Data Berhasil Dihapus!']);
-        // dd($del);
-        if ($del) {
-            return back()->with(['success' => 'Data Berhasil Dihapus!']);
-            // $request->session()->put('success', 'Data PokMas berhasil dihapus');
-        //     return response()->json([
-        //     'success' => 'Data PokMas berhasil dihapus!'
-        // ]);
+        $del = Pokmas::findOrFail($idx)->delete();
+
+        // Tabel pokmas menghapus lewat AJAX (dataType json): balas JSON, bukan redirect.
+        if (request()->expectsJson()) {
+            return $del
+                ? response()->json(['success' => true])
+                : response()->json(['warning' => 'Data PokMas gagal dihapus!'], 422);
         }
-        else
-        {
-            return response()->json([
-            'warning' => 'Data PokMas gagal dihapus!'
-        ]);
-        }
+
+        return $del
+            ? back()->with(['success' => 'Data Berhasil Dihapus!'])
+            : back()->with(['warning' => 'Data PokMas gagal dihapus!']);
     }
 
     public function fetchPokmas()
