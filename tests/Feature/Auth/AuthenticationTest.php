@@ -34,6 +34,14 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(RouteServiceProvider::HOME);
     }
 
+    public function test_redirect_after_login_points_to_an_existing_route()
+    {
+        // HOME dulu '/dashboard' yang tidak punya rute, jadi login langsung berakhir 404.
+        $route = app('router')->getRoutes()->match(\Illuminate\Http\Request::create(RouteServiceProvider::HOME));
+
+        $this->assertSame('home2', $route->getName());
+    }
+
     public function test_users_can_not_authenticate_with_invalid_password()
     {
         $user = User::factory()->create();
